@@ -169,6 +169,36 @@ def _soften_patch(img, spec):
     return (img.astype(np.float32) * (1 - ramp) + soft * ramp).astype(np.uint8)
 
 
+def _grade_lut(g):
+    """L curve for a grade: black lift then gamma, as an 8-bit LUT on OpenCV Lab L (0..255)."""
+    x = np.arange(256, dtype=np.float32) / 255.0
+    y = g.get("black", 0.0) + (1 - g.get("black", 0.0)) * np.power(x, g.get("gamma", 1.0))
+    return np.clip(y * 255.0, 0, 255).astype(np.uint8)
+
+
+def _grade(img, g, lut):
+    """Tone and colour correction in Lab: L curve, chroma scale, a/b shift."""
+    lab = cv2.cvtColor(img, cv2.COLOR_RGB2LAB)
+    L = cv2.LUT(lab[..., 0], lut)
+    ab = lab[..., 1:].astype(np.float32) - 128.0
+    ab *= g.get("sat", 1.0)
+    ab[..., 0] += g.get("a", 0.0)
+    ab[..., 1] += g.get("b", 0.0)
+    lab = np.dstack([L, np.clip(ab + 128.0, 0, 255).astype(np.uint8)])
+    return cv2.cvtColor(lab, cv2.COLOR_LAB2RGB)
+
+
+def _keyed(keys, t):
+    """keys: [(t, zoom, cx, cy), ...] -> smoothstep interpolation at t"""
+    if t <= keys[0][0]:
+        return keys[0][1:]
+    for (ta, *va), (tb, *vb) in zip(keys, keys[1:]):
+        if t <= tb:
+            p = _ease((t - ta) / max(tb - ta, 1e-6), "inout")
+            return tuple(a + (b - a) * p for a, b in zip(va, vb))
+    return keys[-1][1:]
+
+
 def render_clip_py(E, seg, out):
     """Frame-accurate clip render with sub-pixel animated zoom/pan (no stretching:
     one uniform scale), optional static patch, light sharpening on big upscales."""
@@ -192,6 +222,7 @@ def render_clip_py(E, seg, out):
     patches = seg.get("patches") or ([seg["patch"]] if seg.get("patch") else [])
     lift = seg.get("lift")
     lift_alpha = None
+    grade_lut = None
     last = None
     smax = 0
     for i in range(n):
@@ -208,10 +239,17 @@ def render_clip_py(E, seg, out):
                 img = _reveal_patch(img.copy(), pt, t)
             elif kind == "soften":
                 img = _soften_patch(img, pt)
-        p = _ease((t - t0) / max(t1 - t0, 1e-3), ease)
-        z = z0 + (z1 - z0) * p
-        cx = cx0 + (cx1 - cx0) * p
-        cy = cy0 + (cy1 - cy0) * p
+        if seg.get("grade"):
+            if grade_lut is None:
+                grade_lut = _grade_lut(seg["grade"])
+            img = _grade(np.ascontiguousarray(img), seg["grade"], grade_lut)
+        if seg.get("keys"):
+            z, cx, cy = _keyed(seg["keys"], t)
+        else:
+            p = _ease((t - t0) / max(t1 - t0, 1e-3), ease)
+            z = z0 + (z1 - z0) * p
+            cx = cx0 + (cx1 - cx0) * p
+            cy = cy0 + (cy1 - cy0) * p
         s = base * z
         smax = max(smax, s)
         ww, wh = E.W / s, E.H / s
@@ -226,14 +264,41 @@ def render_clip_py(E, seg, out):
             lx0, ly0, lx1, ly1 = lift["rect"]
             if lift_alpha is None:
                 sys.path.insert(0, os.path.dirname(__file__))
-                from overlay_lift import graphic_mask
-                lift_alpha = graphic_mask(last, lift["rect"], lift["accents"], keep_n=lift.get("keep_n"))
+                from overlay_lift import graphic_mask, static_graphic_rgba
                 tw = int(lift["width"])
                 th = int(round((ly1 - ly0) * tw / (lx1 - lx0)))
+                static_g = None
+                if lift.get("method") == "static":
+                    # graphic rebuilt from the whole clip (fixed parts only), graded like the shot
+                    rawc = subprocess.run(["ffmpeg", "-v", "error", "-i", src, "-map", "0:v:0", "-f", "rawvideo",
+                                           "-pix_fmt", "rgb24", "-"], capture_output=True, check=True).stdout
+                    allf = np.frombuffer(rawc, np.uint8)
+                    allf = allf[: len(allf) // (sw * sh * 3) * sw * sh * 3].reshape(-1, sh, sw, 3)
+                    grgb, lift_alpha = static_graphic_rgba(allf, lift["rect"], dark=lift.get("dark", (18, 20, 26)))
+                    if seg.get("grade"):
+                        grgb = _grade(grgb, seg["grade"], _grade_lut(seg["grade"]))
+                    static_g = cv2.resize(grgb, (tw, th), interpolation=cv2.INTER_LANCZOS4)
+                    del allf, rawc
+                else:
+                    lift_alpha = graphic_mask(last, lift["rect"], lift["accents"], close=lift.get("close", 15),
+                                             keep_n=lift.get("keep_n"))
                 la = cv2.resize(lift_alpha, (tw, th), interpolation=cv2.INTER_LINEAR)
                 sh_a = cv2.GaussianBlur(la, (0, 0), 9) * 0.45
                 tx, ty = int(lift.get("cx", E.W / 2) - tw / 2), int(lift["y"])
-            g = cv2.resize(np.ascontiguousarray(img[ly0:ly1, lx0:lx1]), (tw, th), interpolation=cv2.INTER_LANCZOS4)
+            if static_g is not None:
+                g = static_g
+            else:
+                g = cv2.resize(np.ascontiguousarray(img[ly0:ly1, lx0:lx1]), (tw, th), interpolation=cv2.INTER_LANCZOS4)
+            if lift.get("opaque_dark") and static_g is None:
+                # translucent dark panels would carry the old background with them: make them solid
+                hsv_g = cv2.cvtColor(g, cv2.COLOR_RGB2HSV)
+                keep = ((hsv_g[..., 1] < 70) & (hsv_g[..., 2] > 165)) | \
+                       ((hsv_g[..., 0] <= 22) & (hsv_g[..., 1] >= 140) & (hsv_g[..., 2] >= 140))
+                keep = cv2.GaussianBlur(cv2.dilate(keep.astype(np.uint8), np.ones((3, 3), np.uint8)).astype(np.float32),
+                                        (0, 0), 0.8)[..., None]
+                dark = np.array(lift["opaque_dark"], np.float32)
+                g = (g.astype(np.float32) * keep + (g.astype(np.float32) * 0.12 + dark * 0.88) * (1 - keep))
+                g = np.clip(g, 0, 255).astype(np.uint8)
             reg = fr[ty:ty + th, tx:tx + tw].astype(np.float32)
             so = 7
             shadow = np.zeros_like(la)
@@ -413,6 +478,105 @@ def render_endcard_v4(E, seg, out):
     enc.wait()
 
 
+def _title_rgba(E, C):
+    """White Heebo Black title, centred lines, soft shadow."""
+    from PIL import ImageFont
+    font = ImageFont.truetype(os.path.join(ROOT, "assets", "fonts", C.get("title_font", "Heebo-Black.ttf")), C["title_size"])
+    lines = C["title_lines"]
+    lh = int(C["title_size"] * C.get("title_leading", 1.12))
+    hgt = lh * len(lines) + 40
+    img = Image.new("RGBA", (E.W, hgt), (0, 0, 0, 0))
+    sh = Image.new("RGBA", (E.W, hgt), (0, 0, 0, 0))
+    d, ds = ImageDraw.Draw(img), ImageDraw.Draw(sh)
+    for k, ln in enumerate(lines):
+        y = 20 + lh * k + lh // 2
+        ds.text((E.W // 2 + 3, y + 5), ln, font=font, fill=(0, 0, 0, 170), anchor="mm", direction="rtl", language="he")
+        d.text((E.W // 2, y), ln, font=font, fill=(255, 255, 255, 255), anchor="mm", direction="rtl", language="he")
+    sh = sh.filter(ImageFilter.GaussianBlur(7))
+    out = Image.alpha_composite(sh, img)
+    a = np.asarray(out).astype(np.float32)
+    return a[..., :3], a[..., 3:4] / 255.0
+
+
+def render_endcard_v7(E, seg, out):
+    """Clean end slide: title -> (+brush_t) fine print wiped in -> crossfade to logo + tagline."""
+    d = os.path.join(ROOT, "assets", "endcard")
+    C = E.ENDCARD_V7
+    bg = np.asarray(Image.open(os.path.join(d, "v4_bg.png")).convert("RGB")).astype(np.float32)
+
+    def rgba(path, width=None):
+        im = Image.open(path).convert("RGBA")
+        if width:
+            im = im.resize((width, round(im.height * width / im.width)), Image.LANCZOS)
+        a = np.asarray(im).astype(np.float32)
+        return a[..., :3], a[..., 3:4] / 255.0
+
+    title, title_a = _title_rgba(E, C)
+    brush, brush_a = rgba(os.path.join(d, C["brush_file"]), C["brush_width"])
+    logo, logo_a = rgba(os.path.join(ROOT, "source", "images", "ainati_logo_original.webp"), C["logo_width"])
+    tag, tag_a = rgba(os.path.join(d, C["tagline_file"]))
+    glow = np.zeros((E.H, E.W), np.float32)
+    lx, ly = (E.W - logo.shape[1]) // 2, C["logo_y"] - logo.shape[0] // 2
+    glow[ly:ly + logo.shape[0], lx:lx + logo.shape[1]] = logo_a[..., 0]
+    glow = cv2.GaussianBlur(glow, (0, 0), 26)
+    glow = (glow / (glow.max() + 1e-6))[..., None]
+    gold = np.array([255, 186, 80], np.float32)
+
+    def over(canvas, rgb, a, x, y, alpha=1.0, scale=1.0):
+        if scale != 1.0:
+            h, w = rgb.shape[:2]
+            nw, nh = max(1, int(w * scale)), max(1, int(h * scale))
+            rgb = cv2.resize(rgb, (nw, nh), interpolation=cv2.INTER_CUBIC)
+            a = cv2.resize(a[..., 0], (nw, nh), interpolation=cv2.INTER_CUBIC)[..., None]
+            x += (w - nw) // 2
+            y += (h - nh) // 2
+        h, w = rgb.shape[:2]
+        x0, y0 = max(0, x), max(0, y)
+        x1, y1 = min(E.W, x + w), min(E.H, y + h)
+        aa = a[y0 - y:y1 - y, x0 - x:x1 - x] * alpha
+        canvas[y0:y1, x0:x1] = canvas[y0:y1, x0:x1] * (1 - aa) + rgb[y0 - y:y1 - y, x0 - x:x1 - x] * aa
+        return canvas
+
+    enc = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24",
+                            "-s", f"{E.W}x{E.H}", "-r", str(E.FPS), "-i", "-", "-vf", "format=yuv420p",
+                            "-c:v", "libx264", "-preset", "fast", *INTERMEDIATE_Q(E), out], stdin=subprocess.PIPE)
+    ty = C["title_y"] - title.shape[0] // 2
+    bx, by = (E.W - brush.shape[1]) // 2, C["brush_y"] - brush.shape[0] // 2
+    xs = np.arange(brush.shape[1], dtype=np.float32)[None, :, None]
+    split, xf = C["card2_t"], C["crossfade"]
+    for i in range(seg["frames"]):
+        t = i / E.FPS
+        c1 = bg.copy()
+        tin = C.get("title_in", 0.12)
+        ta = smoothstep(t / tin) if tin > 0 else 1.0
+        c1 = over(c1, title, title_a, 0, ty, alpha=ta, scale=1.0 + 0.04 * (1 - smoothstep(t / 0.3)))
+        tb = t - C["brush_t"]
+        if tb > 0:
+            prog = smoothstep(tb / C["wipe"])
+            edge = brush.shape[1] * (1 - prog) - 40
+            wipe = np.clip((xs - edge) / 40, 0, 1)
+            c1 = over(c1, brush, brush_a * wipe, bx, by)
+        t2 = t - split
+        frame = c1
+        if t2 > -xf:
+            c2 = bg.copy()
+            la = smoothstep((t2 + xf) / 0.35)
+            c2 = c2 * (1 - 0.18 * glow * la) + gold * (0.18 * glow * la)
+            c2 = over(c2, logo, logo_a, lx, ly, alpha=la, scale=0.96 + 0.04 * smoothstep((t2 + xf) / 0.6))
+            tga = smoothstep((t2 - C["tagline_delay"]) / 0.3)
+            c2 = over(c2, tag, tag_a, 0, C["tagline_y"] - tag.shape[0] // 2, alpha=tga)
+            k = smoothstep((t2 + xf) / xf)
+            frame = c1 * (1 - k) + c2 * k
+        # slow push over the whole slide so it never sits frozen
+        z = 1.0 + C.get("push", 0.025) * t / max(seg["dur"], 1e-3)
+        M = cv2.getRotationMatrix2D((E.W / 2, C.get("push_y", 860)), 0, z)
+        frame = cv2.warpAffine(np.ascontiguousarray(frame, dtype=np.float32), M, (E.W, E.H),
+                               flags=cv2.INTER_CUBIC, borderMode=cv2.BORDER_REFLECT)
+        enc.stdin.write(np.clip(frame, 0, 255).astype(np.uint8).tobytes())
+    enc.stdin.close()
+    enc.wait()
+
+
 def make_logo_png(E, path):
     logo = Image.open(os.path.join(ROOT, "source", "images", "ainati_logo_original.webp")).convert("RGBA")
     w = E.LOGO["width"]
@@ -500,9 +664,10 @@ def build_captions(E, by_id, total, words_override=None):
     shown = [l for l in lines if l["opt"].get("caption", True) and not l["opt"].get("drop")]
     cuts = sorted(sg["start"] for sg in by_id.values())
     for k, ln in enumerate(shown):
-        nxt = shown[k + 1]["start"] if k + 1 < len(shown) else total
-        cap_end = min(nxt - 0.04, ln["end"] + ln["opt"].get("hold", 0.55))
-        cap_end = max(cap_end, ln["start"] + 0.7)
+        # next caption's first word appears slightly before its line start (caption lead)
+        nxt = min(w[1] for w in shown[k + 1]["words"]) if k + 1 < len(shown) else total
+        # minimum display 0.7 s, but never into the next caption
+        cap_end = min(nxt - 0.04, max(ln["end"] + ln["opt"].get("hold", 0.55), ln["start"] + 0.7))
         if cfg and cfg.get("stop_at_cuts"):  # never carry a caption over a cut into the next shot
             nc = next((c for c in cuts if c > ln["end"] - 0.01), None)
             if nc is not None:
@@ -586,7 +751,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             rows.append(f"Dialogue: 0,{ass_time(s)},{ass_time(e)},SlateDesc,,0,0,0,,{{\\pos(540,840)}}{desc}")
     if draft and E.DRAFT_LABEL:
         total = segs[-1]["start"] + segs[-1]["dur"]
-        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4")), total)
+        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7")), total)
         rows.append(f"Dialogue: 2,{ass_time(0)},{ass_time(t_draft_end)},Draft,,0,0,0,,{{\\an7\\pos(44,140)}}{E.DRAFT_LABEL}")
     with open(path, "w", encoding="utf-8") as f:
         f.write(hdr + "\n".join(rows) + "\n")
@@ -692,11 +857,24 @@ def mix_audio(E, by_id, total, narration=None, vo_spans=None, words=None):
             speech_start = at(by_id, seg, off)
             if speech_start < prev_end + 0.05:
                 print(f"  WARNING: VO line {i} starts {prev_end - speech_start:+.2f}s into the previous line's speech")
+            w1 = words["lines"][i][-1]["end"]
+            if getattr(E, "TIGHT_VO", False):
+                # keep only as much breath/room around the words as the edit leaves free
+                prev_gap = speech_start - prev_end if prev_end > 0 else 1.0
+                nxt = next((j for j in range(i + 1, len(E.VO)) if not E.VO[j][4].get("drop")), None)
+                next_gap = (at(by_id, E.VO[nxt][0], E.VO[nxt][1]) - (speech_start + w1 - w0)) if nxt is not None else 1.0
+                c0 = max(c0, w0 - max(0.02, min(w0 - c0, prev_gap * 0.5)))
+                c1 = min(c1, w1 + max(0.04, min(c1 - w1, next_gap * 0.6)))
+                t_place = speech_start - (w0 - c0)
             chunk = narration[int(c0 * SR):int(c1 * SR)].copy() * db(opt.get("gain_db", 0.0))
             k = int(0.008 * SR)
             chunk[:k] *= np.linspace(0, 1, k)[:, None]
-            chunk[-k:] *= np.linspace(1, 0, k)[:, None]
+            k2 = int(0.015 * SR)
+            chunk[-k2:] *= np.linspace(1, 0, k2)[:, None]
             i0 = int(round(t_place * SR))
+            if i0 < 0:
+                chunk = chunk[-i0:]
+                i0 = 0
             vo[i0:i0 + len(chunk)] += chunk[: max(0, n - i0)]
             prev_end = speech_start + words["lines"][i][-1]["end"] - w0
         env = np.abs(signal.hilbert(vo.mean(1)))
@@ -845,7 +1023,8 @@ def main():
         # cache: skip segments whose picture recipe is unchanged since the last render
         recipe = json.dumps({k: v for k, v in sg.items() if k not in ("start", "start_f")}, sort_keys=True, default=str)
         recipe += json.dumps([E.W, E.H, E.FPS, getattr(E, "LOSSLESS_INTERMEDIATES", False),
-                              getattr(E, "ENDCARD_V4", None), getattr(E, "ENDCARD_REVEAL", None)], default=str)
+                              getattr(E, "ENDCARD_V4", None), getattr(E, "ENDCARD_REVEAL", None),
+                              getattr(E, "ENDCARD_V7", None)], default=str)
         key = hashlib.sha1(recipe.encode()).hexdigest()
         keyf = out + ".key"
         if os.path.exists(out) and os.path.exists(keyf) and open(keyf).read() == key:
@@ -861,6 +1040,8 @@ def main():
             render_slate(E, sg, out)
         elif sg["kind"] == "endcard_v4":
             render_endcard_v4(E, sg, out)
+        elif sg["kind"] == "endcard_v7":
+            render_endcard_v7(E, sg, out)
         else:
             render_endcard(E, sg, out)
         open(keyf, "w").write(key)
@@ -894,7 +1075,7 @@ def main():
 
     logo_png = os.path.join(BUILD, "logo_small.png")
     pad = make_logo_png(E, logo_png)
-    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4"))
+    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7"))
 
     spans = [(l['start'] - 0.05, l['end'] + 0.1) for l in lines if not l['opt'].get('drop')]
     spans += [(at(by_id, sg, off), at(by_id, sg, off) + d) for sg, off, d in getattr(E, 'DUCK_EXTRA', [])]
