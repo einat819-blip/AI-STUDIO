@@ -171,8 +171,10 @@ _PLAN = [
                                (round(cutPitch - cutVIP, 3), 1.395, 0.505, 0.372)],
                          patches=[dict(kind="logo_swap", rect=(288, 808, 422, 878), mask="dark", v_max=150,
                                        size=60, no_ring=True, color=(72, 40, 12), blur=0.5)],
-                         overlays=[dict(kind="shade", center=(100, 300), radii=(660, 640), strength=0.45, blur=22, core=2.2,
-                                        t_fade0=round(cutVIP + 1.9, 3), t_fade1=round(cutVIP + 3.0, 3)),
+                         overlays=[dict(kind="shade", center=(70, 300), radii=(520, 500), strength=0.45, blur=22, core=2.4,
+                                        t_fade0=round(cutVIP + 2.3, 3), t_fade1=round(cutVIP + 3.1, 3)),
+                                   dict(kind="shade", center=(70, 200), radii=(480, 300), strength=0.45, blur=22, core=3.0,
+                                        t_in0=round(cutVIP + 1.2, 3), t_in1=round(cutVIP + 1.9, 3)),
                                    dict(kind="sheen", t0=round(cutRibbon - 0.10, 3), t1=round(cutRibbon + 0.85, 3),
                                         gain=0.20, width=60, y0=880, y1=1300)])),
     # one continuous take: wide for the pitch, then a restrained push-in that lands on the grimace
@@ -257,12 +259,12 @@ for i, (txt, hl, opt) in enumerate(LINES):
 JB = 60 / 124 * 4
 MUSIC = [
     (*at(0.0), "jingle_commercial", 0.0, at(V[4]), 0.0, 0.0, 0.008),                         # the promise / dead on "אשכול"
-    (*at(cutSmile - 0.22), "jingle_commercial", JB * 4, at(Eo[7]), -2.0, 0.20, 0.01),         # J-cut: "as if all is fine" returns under the cut
+    (*at(cutSmile - 0.22), "jingle_commercial", JB * 4, at(Eo[7]), -5.0, 0.20, 0.01),         # J-cut: "as if all is fine" returns under the cut
     (*at(cutRibbon - _score["fanfare_d_hit"]), "theme_fanfare_d", 0.0, at(cutPitch), -3.0, 0.0, 0.10),
     (*at(cutPitch - 0.20), "jingle_commercial", JB * 6, at(V[9]), 0.0, 0.15, 0.008),          # J-cut / dead on "באיזה יום?"
     (*at(cutHero - 0.35), "theme_anthem", 0.0, at(cutFlag), 0.0, 0.28, 0.06),                  # J-cut: the anthem swells into the hero
     (*at(cutMap - 0.15), "jingle_commercial", JB * 8, at(V[19]), -3.0, 0.12, 0.008),          # corporate again / dead on "מבחינתנו"
-    (*at(tHit - _score["epic_hit"]), "theme_epic", 0.0, at(V[22] - 0.05), 0.0, 0.0, 0.01),    # the journey, the hit on "לישראל"
+    (*at(tHit - _score["epic_hit"]), "theme_epic", 0.0, at(tErr0 + 0.01), 0.0, 0.0, 0.02),    # the journey, the hit on "לישראל"
     (*at(cutCtrl), "tension_control_room", 0.0, at(tError), -6.0, 0.05, 0.01),               # crisis
     (*at(cutCEO - 0.30), "jingle_commercial", JB * 2, at(cutEnd), -6.0, 0.30, 0.02, dict(lowpass=900)),  # J-cut: office muzak
     (*at(Eo[24] - _score["finale_hit"] - 0.03), "theme_finale", 0.0, at(V[25] - 0.02), -2.0, 0.0, 0.008),
@@ -277,14 +279,14 @@ SFX = [
     (*at(V[9]), "clock_ticks", -14, 0.0, round(cutHero - V[9], 3)),
     (*at(V[9]), "room_office", 0, 0.0, round(cutHero - V[9], 3)),
     (*at(cutHero - 0.20), "applause", -19, 0.0, round(cutPick - cutHero + 0.45, 3), dict(duck=True, fin=0.25, fout=0.30)),
-    (*at(V[12] + word_at(12, 1) - 0.13), "cash_register", -16, 0.0, 0.7),
+    (*at(V[12] + word_at(12, 1) - 0.13), "cash_register", -19, 0.0, 0.7),
     (*at(cutPick), CLIP7, -12, 1.55, round(cutFlag - cutPick, 3), dict(duck=True, gate_db=-26)),
     (*at(cutPick - 0.25), "room_rural", -4, 0.0, round(cutFlag - cutPick + 0.25, 3), dict(fin=0.25)),
     (*at(cutFlag - 0.20), "room_rural", -2, 0.0, round(cutMap - cutFlag + 0.20, 3), dict(fin=0.20)),
     (*at(V[19]), "room_office", -2, 0.0, round(cutChina - V[19], 3)),
     (*at(cutPlane + 0.1), "plane_flyby", -22, 0.0, 2.2),
     (*at(cutShip + 0.15), "ship_horn", -22, 0.0, 1.6),
-    (*at(tErr0), "computer_error", -6.5, 0.0, None),                                           # the error, on the frozen frame
+    (*at(tErr0), "computer_error", -6.5, 0.0, 0.6, dict(duck=True, fout=0.3)),                                           # the error, on the frozen frame
     (*at(V[22] - 0.30), "room_office", -6, 0.0, round(cutCtrl - V[22] + 0.30, 3)),
     (*at(cutCtrl), "alarm_beeps", -10.5, 0.0, 1.05, dict(duck=True)),
     (*at(cutCtrl + 0.15), "typing", -16, 0.0, round(V[23] - cutCtrl - 0.15, 3), dict(duck=True)),

@@ -156,16 +156,19 @@ def shade(fr, ov, t, cache):
     kf = 1.0
     if "t_fade0" in ov:
         kf = 1.0 - ease((t - ov["t_fade0"]) / max(ov["t_fade1"] - ov["t_fade0"], 1e-3), "inout")
+    if "t_in0" in ov:
+        kf *= ease((t - ov["t_in0"]) / max(ov["t_in1"] - ov["t_in0"], 1e-3), "inout")
     if kf <= 0.003:
         return fr
-    if "m" not in cache:
+    mk = ("m", id(ov))
+    if mk not in cache:
         cx, cy = ov["center"]
         rx, ry = ov["radii"]
         yg, xg = np.mgrid[0:H_, 0:W_].astype(np.float32)
         d = np.sqrt(((xg - cx) / rx) ** 2 + ((yg - cy) / ry) ** 2)
         m = np.clip((1.0 - d) * ov.get("core", 1.0), 0, 1)           # core > 1: a flat plateau, then the fall-off
-        cache["m"] = (m * m * (3 - 2 * m))[..., None]
-    m = cache["m"]
+        cache[mk] = (m * m * (3 - 2 * m))[..., None]
+    m = cache[mk]
     out = fr.astype(np.float32)
     bl = ov.get("blur", 0)
     if bl:
