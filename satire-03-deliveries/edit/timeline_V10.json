@@ -1,0 +1,351 @@
+{
+  "total_sec": 47.2,
+  "draft": false,
+  "segments": [
+    {
+      "id": "billboard",
+      "shot": 1,
+      "kind": "clip",
+      "start": 0.0,
+      "dur": 0.933,
+      "src": "source/clips/S01_courier_billboard.mp4",
+      "tin": 0.25,
+      "tout": 1.1833,
+      "zoom": 1.0
+    },
+    {
+      "id": "order",
+      "shot": 2,
+      "kind": "clip",
+      "start": 0.933,
+      "dur": 0.9,
+      "src": "source/clips/S02_curly_orders_laptop.mp4",
+      "tin": 3.95,
+      "tout": 4.85,
+      "zoom": 1.06
+    },
+    {
+      "id": "agent",
+      "shot": 3,
+      "kind": "clip",
+      "start": 1.833,
+      "dur": 1.8,
+      "src": "source/clips/S03_agent_shock_eshkol.mp4",
+      "tin": 1.61,
+      "tout": 3.41,
+      "zoom": 1.0
+    },
+    {
+      "id": "smile",
+      "shot": 4,
+      "kind": "clip",
+      "start": 3.633,
+      "dur": 1.8,
+      "src": "source/clips/S05a_agent_thumbs_up.mp4",
+      "tin": 0.0,
+      "tout": 1.8,
+      "zoom": 1.0
+    },
+    {
+      "id": "vip",
+      "shot": 5,
+      "kind": "clip",
+      "start": 5.433,
+      "dur": 4.533,
+      "src": "source/derived/S04_vip_card_slow2.5x_long.mp4",
+      "tin": 0.0,
+      "tout": 4.5333,
+      "zoom": 1.0
+    },
+    {
+      "id": "pitch",
+      "shot": 6,
+      "kind": "clip",
+      "start": 9.967,
+      "dur": 3.833,
+      "src": "source/clips/S05a_agent_thumbs_up.mp4",
+      "tin": 1.8,
+      "tout": 5.6333,
+      "zoom": 1.0
+    },
+    {
+      "id": "hero",
+      "shot": 7,
+      "kind": "clip",
+      "start": 13.8,
+      "dur": 3.633,
+      "src": "source/clips/S06_hero_courier_departure.mp4",
+      "tin": 0.4,
+      "tout": 4.0333,
+      "zoom": 1.0
+    },
+    {
+      "id": "pickup",
+      "shot": 8,
+      "kind": "clip",
+      "start": 17.433,
+      "dur": 2.333,
+      "src": "source/clips/S07_pickup_point_boxes.mp4",
+      "tin": 1.55,
+      "tout": 3.8833,
+      "zoom": 1.0
+    },
+    {
+      "id": "flag",
+      "shot": 9,
+      "kind": "clip",
+      "start": 19.767,
+      "dur": 1.4,
+      "src": "source/clips/S09_curly_israel_flag.mp4",
+      "tin": 1.85,
+      "tout": 3.25,
+      "zoom": 1.0
+    },
+    {
+      "id": "map",
+      "shot": 10,
+      "kind": "clip",
+      "start": 21.167,
+      "dur": 4.3,
+      "src": "source/clips/S10_agent_distribution_map.mp4",
+      "tin": 0.53,
+      "tout": 4.83,
+      "zoom": 1.12
+    },
+    {
+      "id": "box",
+      "shot": 11,
+      "kind": "clip",
+      "start": 25.467,
+      "dur": 1.067,
+      "src": "source/clips/S11_package_world_journey.mp4",
+      "tin": 0.0,
+      "tout": 1.0667,
+      "zoom": 1.0
+    },
+    {
+      "id": "plane",
+      "shot": 12,
+      "kind": "clip",
+      "start": 26.533,
+      "dur": 0.8,
+      "src": "source/clips/S11_package_world_journey.mp4",
+      "tin": 2.4,
+      "tout": 3.2,
+      "zoom": 1.3
+    },
+    {
+      "id": "ship",
+      "shot": 13,
+      "kind": "clip",
+      "start": 27.333,
+      "dur": 1.2,
+      "src": "source/clips/S11_package_world_journey.mp4",
+      "tin": 3.45,
+      "tout": 4.65,
+      "zoom": 1.28
+    },
+    {
+      "id": "globe",
+      "shot": 14,
+      "kind": "clip",
+      "start": 28.533,
+      "dur": 1.4,
+      "src": "source/clips/S11_package_world_journey.mp4",
+      "tin": 4.62,
+      "tout": 6.02,
+      "zoom": 1.22
+    },
+    {
+      "id": "ctrl",
+      "shot": 15,
+      "kind": "clip",
+      "start": 29.933,
+      "dur": 3.5,
+      "src": "source/clips/S14_control_room.mp4",
+      "tin": 2.6,
+      "tout": 6.1,
+      "zoom": 1.0
+    },
+    {
+      "id": "ceo",
+      "shot": 16,
+      "kind": "clip",
+      "start": 33.433,
+      "dur": 5.433,
+      "src": "source/clips/S15_ceo_office.mp4",
+      "tin": 0.0,
+      "tout": 5.4333,
+      "zoom": 1.0
+    },
+    {
+      "id": "end",
+      "shot": 17,
+      "kind": "endslate_v9",
+      "start": 38.867,
+      "dur": 8.333,
+      "src": null,
+      "tin": null,
+      "tout": null,
+      "zoom": 1.0
+    }
+  ],
+  "captions": [
+    {
+      "start": 0.05,
+      "end": 1.79,
+      "text": "משלוחים לכל חלקי הארץ!",
+      "shown": false
+    },
+    {
+      "start": 0.0,
+      "end": 2.26,
+      "text": "מהירים, נוחים\\Nועד פתח הבית!",
+      "shown": true
+    },
+    {
+      "start": 0.0,
+      "end": 0.39,
+      "text": "רגע...",
+      "shown": true
+    },
+    {
+      "start": 1.88,
+      "end": 2.63,
+      "text": "איפה אתם גרים?",
+      "shown": true
+    },
+    {
+      "start": 2.71,
+      "end": 3.37,
+      "text": "אשכול?!",
+      "shown": true
+    },
+    {
+      "start": 3.71,
+      "end": 3.98,
+      "text": "אה...",
+      "shown": true
+    },
+    {
+      "start": 4.24,
+      "end": 6.3,
+      "text": "אז אתם במסלול\\Pהמיוחד שלנו.",
+      "shown": true
+    },
+    {
+      "start": 6.46,
+      "end": 8.99,
+      "text": "מסלול פרימיום לתושבי הפריפריה.",
+      "shown": false
+    },
+    {
+      "start": 10.01,
+      "end": 11.28,
+      "text": "משלוח פעם\\Nבשבוע!",
+      "shown": true
+    },
+    {
+      "start": 11.4,
+      "end": 12.05,
+      "text": "באיזה יום?",
+      "shown": true
+    },
+    {
+      "start": 12.31,
+      "end": 13.71,
+      "text": "אנחנו לא אוהבים\\Nלהתחייב.",
+      "shown": true
+    },
+    {
+      "start": 13.96,
+      "end": 15.19,
+      "text": "משלוח עד הבית,",
+      "shown": false
+    },
+    {
+      "start": 15.32,
+      "end": 17.2,
+      "text": "בתוספת תשלום על האומץ של הנהג.",
+      "shown": false
+    },
+    {
+      "start": 0.0,
+      "end": 0.96,
+      "text": "או נקודת איסוף.",
+      "shown": true
+    },
+    {
+      "start": 17.54,
+      "end": 19.68,
+      "text": "אתם עושים\\Nאת המשלוח,\\Pאנחנו גובים\\Nעליו.",
+      "shown": true
+    },
+    {
+      "start": 0.0,
+      "end": 2.97,
+      "text": "ואם כל זה לא מתאים לכם,\\Nיש לנו פתרון נוסף.",
+      "shown": true
+    },
+    {
+      "start": 0.0,
+      "end": 1.41,
+      "text": "אנחנו פשוט לא מגיעים.",
+      "shown": true
+    },
+    {
+      "start": 19.84,
+      "end": 21.06,
+      "text": "אבל אנחנו\\Nבישראל.",
+      "shown": true
+    },
+    {
+      "start": 21.22,
+      "end": 22.81,
+      "text": "מבחינה גיאוגרפית,\\Nכן.",
+      "shown": true
+    },
+    {
+      "start": 22.99,
+      "end": 25.41,
+      "text": "מבחינתנו,\\Pזה קצת\\Nיותר מורכב.",
+      "shown": true
+    },
+    {
+      "start": 25.49,
+      "end": 27.33,
+      "text": "החבילה שלכם\\Nיצאה מסין,",
+      "shown": true
+    },
+    {
+      "start": 27.38,
+      "end": 29.72,
+      "text": "חצתה אוקיינוסים\\Nוהגיעה לישראל!",
+      "shown": true
+    },
+    {
+      "start": 29.99,
+      "end": 31.45,
+      "text": "אבל מכאן לאשכול?",
+      "shown": false
+    },
+    {
+      "start": 31.91,
+      "end": 32.71,
+      "text": "בואו לא נגזים.",
+      "shown": false
+    },
+    {
+      "start": 39.18,
+      "end": 41.15,
+      "text": "משלוחים לכל חלקי הארץ!",
+      "shown": false
+    },
+    {
+      "start": 41.65,
+      "end": 43.06,
+      "text": "הפריפריה נמכרת בנפרד.",
+      "shown": false
+    }
+  ]
+}
