@@ -114,11 +114,11 @@ B6_end = lastfull(24) + DWELL["short"]         # the success is held and read; t
 cutCtrl = B6_end
 tErr0 = cutCtrl - 0.10                         # the system-error tone starts on the frozen frame
 say(25, cutCtrl + 0.06)                        # "אבל מכאן לאשכול?" (the sign is read: DWELL["sign"] from the cut)
-say(26, max(Eo[25] + 0.22, cutCtrl + DWELL["sign"] + 0.25))     # "בואו לא נגזים." (after the sign has been read)
+say(26, max(Eo[25] + 0.22, cutCtrl + DWELL["sign"] + 0.55))     # "בואו לא נגזים." (after the sign has been read)
 tError = Eo[26] + 0.08
 cutCEO = Eo[26] + 0.35                         # a sharp cut to the CEO (no panel in between)
 tTitleIn = cutCEO + 0.08
-tTitleOut = tTitleIn + DWELL["ceo_title"]      # the identification title: read in full, gone before the punchline
+tTitleOut = tTitleIn + 0.30 + DWELL["ceo_title"]   # the identification title: read in full (after its slide-in), gone before the punchline
 tCeo1 = tTitleOut + 0.20                       # "אנחנו מגיעים לכל מקום בארץ."
 tCeo2 = tCeo1 + 0.28 + DWELL["ceo_plate1"]     # the comic pause (the first line is read), then the punch
 cutEnd = tCeo2 + 0.28 + DWELL["ceo_punch"] + DWELL["smirk"]     # the punch is read, then half a second of smirk
@@ -130,7 +130,7 @@ tLogo = tTr + 0.22
 TOTAL = round(tTr + 1.0 + DWELL["tagline"], 3)                    # the studio card: the tagline is complete 1.0 s in, then DWELL["tagline"]
 
 # the opening card (seconds from the start of the film)
-HOOK_V12 = dict(size_key=300, size_rest=124, size_whisper=96, size_punch=104,
+HOOK_V12 = dict(size_key=280, size_rest=112, size_whisper=92, size_punch=92,
                 y_key=760, y_rest=1010, y_rule=1190, y_whisper=1300, y_punch=1425,
                 t_a=-0.06, t_b=0.80, gap_punch=0.20, bg_gain=0.55)
 
@@ -251,9 +251,9 @@ _PLAN = [
     ("ceo", cutCEO, dict(src=C + "S15_ceo_office.mp4", tin=_CEO_TIN, keys=_ceo_keys(cutEnd - cutCEO),
                          tail_pingpong=1.2,
                          overlays=[dict(kind="ceo_title", title="מנכ״ל חברת המשלוחים", sub="מומחה בהבטחות לכל הארץ",
-                                        tag="הצהרת הנהלה", size_title=82, size_sub=54, plate_w=1020, plate_h=282,
-                                        logo=78, line_gap=124,
-                                        t_in=round(tTitleIn, 3), t_out=round(tTitleOut, 3), y=1235, cx=540),
+                                        tag="הצהרת הנהלה", size_title=78, size_sub=52, plate_w=920, plate_h=270,
+                                        logo=0, line_gap=118,             # inside the social-media safe area (right edge 950)
+                                        t_in=round(tTitleIn, 3), t_out=round(tTitleOut, 3), y=1235, cx=490),
                                    dict(kind="ceo_plate", line1="אנחנו מגיעים לכל מקום בארץ.",
                                         line2a="פשוט הגדרנו מחדש את המילה", line2b="כל.",
                                         t1=round(tCeo1, 3), t2=round(tCeo2, 3), y1=1150, y2=1262, cx=505)])),
@@ -301,6 +301,7 @@ MUSIC = [
     (*at(cutPitch - 0.20), "jingle_commercial", JB * 6, at(V[10]), -2.0, 0.15, 0.008),        # J-cut / dead on "באיזה יום?"
     (*at(cutHero - 0.35), "theme_anthem", 0.0, at(cutFlag), 0.0, 0.28, 0.06),                  # J-cut: the anthem swells into the hero
     (*at(cutMap - 0.15), "jingle_commercial", JB * 8, at(V[21]), -3.0, 0.12, 0.008),          # corporate again / dead on "מבחינתנו"
+    (*at(Eo[22] + 0.10), "jingle_commercial", JB * 10, at(cutChina), -13.0, 0.6, 0.25, dict(lowpass=1400)),   # muffled muzak returns under the map hold
     (*at(tHit - _score["epic_hit"]), "theme_epic", 0.0, at(tErr0 + 0.01), 0.0, 0.0, 0.02),    # the journey, the hit on "לישראל"
     (*at(cutCtrl), "tension_control_room", 0.0, at(tError), -6.0, 0.05, 0.01),               # crisis
     (*at(cutCEO - 0.30), "jingle_commercial", JB * 2, at(cutEnd), -6.0, 0.30, 0.02, dict(lowpass=900)),  # J-cut: office muzak
@@ -358,14 +359,14 @@ CAPTIONS = dict(
     font="Heebo Black", size=96, punch_size=96, big_size=140,
     outline=5, shadow=2, outline_color="&H00180C06&", shadow_color="&H8A000000&",
     margin_l=70, margin_r=130, margin_v=500, blur=0.6,            # inside the social-media safe area (right 130, bottom 500)
-    punch_color="yellow", fade_in=110, stop_at_cuts=True, stack_dim="&H70&",
+    punch_color="yellow", fade_in=110, stop_at_cuts=True, stack_dim_colour="&H00C4C4C4&",
     lead=0.0,                                  # a caption word never appears before the narrator says it
     colors={"white": "&H00FFFFFF&", "yellow": "&H0028C4FF&", "red": "&H0028C4FF&", "orange": "&H0028C4FF&"},
 )
 
 _te = lambda x: round(x - cutEnd, 3)          # film time -> seconds from the start of the end sequence
 ENDSLATE_V9 = dict(
-    size1=204, size2=114, size3=70, size_ast=150, y1=905, y2=1080, y3=1307, logo_y=580, logo_size=450,
+    size1=192, size2=108, size3=70, size_ast=150, y1=905, y2=1080, y3=1307, logo_y=580, logo_size=450,
     t_logo=-0.20,                                           # the cube is already drawing on the first frame
     title_t=[-0.20, -0.17, -0.14, -0.11],                   # the slogan is on the screen from the first frame (no empty blue)
     slogan_grad=((255, 196, 108), (255, 116, 18)),          # company orange
@@ -373,7 +374,7 @@ ENDSLATE_V9 = dict(
     t_sheen=_te(Eo[27]), t_ast=_te(Eo[27] + 0.04), t_rule=_te(V[28] - 0.14),
     foot_t=[_te(V[28] + word_at(28, k)) for k in range(3)],     # the fine print is never before the narrator
     tag_delay=(0.35, 0.60),                                       # the studio sentence is complete 1.0 s in
-    t_tr=_te(tTr), studio_logo_y=820, studio_logo_w=900, tag_size=74, tag_y=1085, tag_gap=100,
+    t_tr=_te(tTr), studio_logo_y=820, studio_logo_w=860, tag_size=66, tag_y=1085, tag_gap=92,
 )
 
 if __name__ == "__main__":

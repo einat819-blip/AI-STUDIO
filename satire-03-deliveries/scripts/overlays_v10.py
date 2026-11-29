@@ -81,8 +81,9 @@ def ceo_title(fr, ov, t, cache):
         barA = np.zeros_like(ba); barA[pad:pad + Hh, pad + W - 14:pad + W] = 1.0
         brgb = brgb * (1 - barA) + bar * barA
         ba = np.maximum(ba, barA)
-        lrgb, la = company_logo(Ls, 1.0, 1.0)
-        brgb = comp(brgb.copy(), lrgb, la, pad + 14, pad + Hh // 2 - Ls // 2 - int(Ls * 0.04), 1.0)
+        if Ls:
+            lrgb, la = company_logo(Ls, 1.0, 1.0)
+            brgb = comp(brgb.copy(), lrgb, la, pad + 14, pad + Hh // 2 - Ls // 2 - int(Ls * 0.04), 1.0)
         # the two text lines (right-aligned to the orange bar)
         gap = ov.get("line_gap", 104)
         top = pad + (Hh - (h1 + 20 + (gap - h1 // 2) + h2)) // 2 if False else pad + 18

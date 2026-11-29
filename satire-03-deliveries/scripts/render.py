@@ -788,7 +788,7 @@ def _caption_block_events(E, lines, blocks, cfg, cols, total):
     appear on the narrator's word onsets (never before). The block stays on the screen for `dwell` seconds counted
     from the moment its last word is FULLY visible (onset + the fade-in), or until `end` when given."""
     fade_s = (cfg.get("fade_in", 80) if cfg else 80) / 1000.0
-    dim = (cfg or {}).get("stack_dim", "&H70&")
+    dim_colour = (cfg or {}).get("stack_dim_colour", "&H00C4C4C4&")
     big_sz, base_sz = (cfg or {}).get("big_size", 146), (cfg or {}).get("size", 100)
     big_b, base_b = (cfg or {}).get("outline", 5) + 2, (cfg or {}).get("outline", 5)
     events = []
@@ -820,7 +820,9 @@ def _caption_block_events(E, lines, blocks, cfg, cols, total):
                         continue
                     colour = cols.get(l["hl"].get(tok, "white"), cols["white"])
                     if jj < j:
-                        tag = "{\\alpha%s}" % dim
+                        tag = "{\\alpha&H00&}"                       # older line: full opacity, a softer colour
+                        if tok not in l["hl"]:
+                            colour = dim_colour
                     elif jj > j or wi > st:
                         tag = "{\\alpha&HFF&}"
                     elif wi == st and fade_s > 0:
