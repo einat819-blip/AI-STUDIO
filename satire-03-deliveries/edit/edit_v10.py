@@ -171,7 +171,7 @@ _PLAN = [
                                (round(cutPitch - cutVIP, 3), 1.395, 0.505, 0.372)],
                          patches=[dict(kind="logo_swap", rect=(288, 808, 422, 878), mask="dark", v_max=150,
                                        size=60, no_ring=True, color=(72, 40, 12), blur=0.5)],
-                         overlays=[dict(kind="shade", center=(110, 300), radii=(640, 620), strength=0.80,
+                         overlays=[dict(kind="shade", center=(100, 300), radii=(660, 640), strength=0.45, blur=22, core=2.2,
                                         t_fade0=round(cutVIP + 1.9, 3), t_fade1=round(cutVIP + 3.0, 3)),
                                    dict(kind="sheen", t0=round(cutRibbon - 0.10, 3), t1=round(cutRibbon + 0.85, 3),
                                         gain=0.20, width=60, y0=880, y1=1300)])),

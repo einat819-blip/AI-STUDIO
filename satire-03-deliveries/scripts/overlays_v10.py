@@ -150,23 +150,31 @@ def eshkol_marker(fr, ov, t, cache):
 
 # ------------------------------------------------------------------ light fall-off ("gobo")
 def shade(fr, ov, t, cache):
-    """A soft warm-dark light fall-off over a region (an ellipse), fading out between t_fade0 and t_fade1.
-    Used on the VIP shot to dim the background sign (a truck mark and clipped lettering) until the card covers it."""
-    k = ov.get("strength", 0.7)
+    """Soft depth-of-field + warm light fall-off over a region (an ellipse with a flat core), fading out
+    between t_fade0 and t_fade1. Used on the VIP shot so the background sign (a truck mark and clipped
+    lettering) melts into a warm out-of-focus glow until the card covers it."""
+    kf = 1.0
     if "t_fade0" in ov:
-        k *= 1.0 - ease((t - ov["t_fade0"]) / max(ov["t_fade1"] - ov["t_fade0"], 1e-3), "inout")
-    if k <= 0.003:
+        kf = 1.0 - ease((t - ov["t_fade0"]) / max(ov["t_fade1"] - ov["t_fade0"], 1e-3), "inout")
+    if kf <= 0.003:
         return fr
     if "m" not in cache:
         cx, cy = ov["center"]
         rx, ry = ov["radii"]
         yg, xg = np.mgrid[0:H_, 0:W_].astype(np.float32)
         d = np.sqrt(((xg - cx) / rx) ** 2 + ((yg - cy) / ry) ** 2)
-        m = np.clip(1.0 - d, 0, 1)
-        cache["m"] = (m * m * (3 - 2 * m))[..., None]               # smoothstep falloff
-    m = cache["m"] * k
+        m = np.clip((1.0 - d) * ov.get("core", 1.0), 0, 1)           # core > 1: a flat plateau, then the fall-off
+        cache["m"] = (m * m * (3 - 2 * m))[..., None]
+    m = cache["m"]
+    out = fr.astype(np.float32)
+    bl = ov.get("blur", 0)
+    if bl:
+        y1, x1 = ov.get("blur_box", (800, 800))
+        reg = out[:y1, :x1]
+        out[:y1, :x1] = reg + (cv2.GaussianBlur(reg, (0, 0), bl) - reg) * (m[:y1, :x1] * kf)
+    k = ov.get("strength", 0.5) * kf
     tint = np.array(ov.get("tint", (26, 12, 6)), np.float32)
-    out = fr.astype(np.float32) * (1 - m) + tint * m
+    out = out * (1 - m * k) + tint * (m * k)
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
