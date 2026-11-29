@@ -68,12 +68,12 @@ say(0, HOOK + 0.05)                            # "משלוחים לכל חלקי
 cutOrder = V[0] + word_at(0, 2) - 0.03         # she orders, mid-slogan
 cutAgent = Eo[0] + 0.04
 say(3, cutAgent + 0.04)                        # "איפה אתם גרים?"
-say(4, Eo[3] + 0.16)                           # a beat, then "אשכול?!" (a measured push, music dead)
+say(4, Eo[3] + 0.20)                           # a beat, then "אשכול?!" (a measured push, music dead)
 cutSmile = Eo[4] + 0.10                        # a short reaction, then the forced smile
 say(5, cutSmile + 0.06)                        # "אה..." (said over the smile)
 say(6, Eo[5] + 0.20)                           # "אז אתם במסלול"
 say(7, Eo[6])                                  # "המיוחד שלנו." (continuous; plays over the card, no caption)
-cutVIP = V[7] + 0.02                           # the card arrives on "המיוחד"
+cutVIP = V[7] + 0.09                           # the card arrives just after "המיוחד" begins (the caption page "אז אתם במסלול" is gone by then)
 say(8, Eo[7] + 0.14)                           # "מסלול פרימיום לתושבי הפריפריה."
 cutRibbon = Eo[8] + 0.18                       # silence, then the punch: "הזכות להמתין" (fanfare, push-in, sheen)
 cutPitch = cutRibbon + 0.50                    # back to the agent
@@ -174,8 +174,8 @@ _PLAN = [
     # "הזכות להמתין" is the punch: silence, fanfare, a push-in toward the ribbon, a sheen.
     ("vip", cutVIP, dict(src="source/derived/S04_vip_card_slow2.5x_long.mp4", tin=0.0, ease="linear",
                          keys=[(0.0, 1.365, 0.505, 0.366), (round(cutRibbon - cutVIP - 0.05, 3), 1.372, 0.505, 0.368),
-                               (round(cutRibbon - cutVIP + 0.50, 3), 1.52, 0.505, 0.400),
-                               (round(cutPitch - cutVIP, 3), 1.55, 0.505, 0.402)],
+                               (round(cutRibbon - cutVIP + 0.50, 3), 1.44, 0.505, 0.376),
+                               (round(cutPitch - cutVIP, 3), 1.47, 0.505, 0.378)],
                          patches=[dict(kind="logo_swap", rect=(288, 808, 422, 878), mask="dark", v_max=150,
                                        size=60, no_ring=True, color=(72, 40, 12), blur=0.5)],
                          overlays=[dict(kind="shade", center=(70, 300), radii=(520, 500), strength=0.45, blur=22, core=2.4,
@@ -198,7 +198,7 @@ _PLAN = [
                                      y=1190))),
     # the pickup point: the customer carries everything herself. A steady push-in on her, held after the punch.
     ("pickup", cutPick, dict(src=C + "S07_pickup_point_boxes.mp4", tin=1.55,
-                             keys=[(0.0, 1.0, 0.50, 0.50), (round(cutFlag - cutPick, 3), 1.22, 0.50, 0.52)])),
+                             keys=[(0.0, 1.0, 0.50, 0.50), (round(cutFlag - cutPick, 3), 1.13, 0.50, 0.465)])),     # the sign stays in the frame
     ("flag", cutFlag, dict(src=C + "S09_curly_israel_flag.mp4", tin=1.85, zoom=1.0, zoom_to=1.04, ease="linear")),
     # the map (short): the marked zone (western Negev, Eshkol), tracked to the marker in the footage
     ("map", cutMap, dict(src=C + "S10_agent_distribution_map.mp4", tin=0.53, zoom=1.12, cx=0.60, cy=0.48,
@@ -302,7 +302,7 @@ SFX = [
     (*at(cutPick), CLIP7, -18, 1.55, round(cutFlag - cutPick, 3), dict(duck=True, gate_db=-26)),
     (*at(cutPick - 0.25), "room_rural", -6, 0.0, round(cutFlag - cutPick + 0.25, 3), dict(fin=0.25)),
     (*at(cutPick + 0.02), "cardboard_creak", -14, 0.0, 1.1, dict(duck=True)),                  # the boxes strain
-    (*at(V[16] + word_at(16, 1) - 0.08), "cash_register", -13, 0.0, 0.9),                     # "גובים": the biggest ring of the film
+    (*at(Eo[16] + 0.04), "cash_register", -12, 0.0, 0.9),                                    # the biggest ring of the film, right AFTER "גובים עליו."
     (*at(cutFlag - 0.20), "room_rural", -2, 0.0, round(cutMap - cutFlag + 0.20, 3), dict(fin=0.20)),
     (*at(V[21]), "room_office", -2, 0.0, round(cutChina - V[21], 3)),
     (*at(cutPlane + 0.1), "plane_flyby", -22, 0.0, 2.2),
