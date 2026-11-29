@@ -19,3 +19,11 @@ subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", "1.6", "-i", src, "-map", "
                 "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,setpts=2.5*PTS",
                 "-an", "-c:v", "libx264", "-qp", "0", "-preset", "veryslow", "-r", "24", out], check=True)
 print("wrote", out)
+
+# V10: the same slow-motion, but 1.9 s of the original (4.75 s): the VIP shot is ONE continuous take
+# (card -> push toward the ribbon), so no cut to the oversized card is needed.
+out2 = os.path.join(ROOT, "source", "derived", "S04_vip_card_slow2.5x_long.mp4")
+subprocess.run(["ffmpeg", "-v", "error", "-y", "-t", "1.9", "-i", src, "-map", "0:v:0", "-vf",
+                "minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1,setpts=2.5*PTS",
+                "-an", "-c:v", "libx264", "-qp", "0", "-preset", "veryslow", "-r", "24", out2], check=True)
+print("wrote", out2)

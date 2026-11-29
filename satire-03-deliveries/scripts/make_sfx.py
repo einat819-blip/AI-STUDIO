@@ -351,6 +351,17 @@ def riser(dur=1.6):
     return reverb(pan(y, np.linspace(-0.5, 0.5, n)), wet=0.35, dur=1.4)
 
 
+# 25. Official announcement sting (corporate, soft): two bells and a low pad, 1.1 s
+def sting_official():
+    out = silence(1.6)
+    out = place(out, bell(midi(nm("D5")), 1.2, tau=0.30), 0.0, 0.55)
+    out = place(out, bell(midi(nm("A5")), 1.2, tau=0.38), 0.16, 0.60)
+    pad_n = int(1.2 * SR)
+    pad_ = (sine(midi(nm("D3")), pad_n) + 0.5 * sine(midi(nm("A3")), pad_n)) * env_adsr(pad_n, 0.04, 0.2, 0.5, 0.5)
+    out = place(out, pad_, 0.0, 0.25)
+    return reverb(out, wet=0.22, dur=1.0, damp_hz=6500)
+
+
 # 18. Huge hit (for the epic -> cut moment)
 def impact():
     n = int(1.8 * SR)
@@ -385,3 +396,4 @@ if __name__ == "__main__":
     save("computer_error", computer_error(), -2)
     save("applause", applause(), -3)
     save("riser", riser(), -3)
+    save("sting_official", sting_official(), -3)

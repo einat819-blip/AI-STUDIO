@@ -1,0 +1,130 @@
+{
+ "billboard": {
+  "black": 0.03,
+  "gamma": 1.18,
+  "contrast": 1.0,
+  "sat": 0.876,
+  "a": 0.87,
+  "b": 4.19
+ },
+ "order": {
+  "black": 0.03,
+  "gamma": 0.98,
+  "contrast": 1.05,
+  "sat": 0.936,
+  "a": -0.11,
+  "b": -6.49
+ },
+ "agent": {
+  "black": 0.03,
+  "gamma": 0.84,
+  "contrast": 1.05,
+  "sat": 1.056,
+  "a": -0.73,
+  "b": 2.7
+ },
+ "smile": {
+  "black": 0.03,
+  "gamma": 0.94,
+  "contrast": 1.025,
+  "sat": 1.006,
+  "a": -1.02,
+  "b": 4.24
+ },
+ "vip": {
+  "black": 0.03,
+  "gamma": 0.84,
+  "contrast": 1.0,
+  "sat": 0.951,
+  "a": -1.13,
+  "b": -3.54
+ },
+ "pitch": {
+  "black": 0.03,
+  "gamma": 0.94,
+  "contrast": 1.025,
+  "sat": 1.004,
+  "a": -0.95,
+  "b": 4.81
+ },
+ "hero": {
+  "black": 0.03,
+  "gamma": 0.68,
+  "contrast": 1.025,
+  "sat": 1.138,
+  "a": -1.54,
+  "b": -2.4
+ },
+ "pickup": {
+  "black": 0.03,
+  "gamma": 1.06,
+  "contrast": 1.0,
+  "sat": 1.099,
+  "a": -0.73,
+  "b": -1.21
+ },
+ "flag": {
+  "black": 0.03,
+  "gamma": 1.12,
+  "contrast": 1.0,
+  "sat": 0.927,
+  "a": 1.46,
+  "b": -4.45
+ },
+ "map": {
+  "black": 0.03,
+  "gamma": 1.18,
+  "contrast": 0.95,
+  "sat": 0.944,
+  "a": 2.25,
+  "b": 1.16
+ },
+ "box": {
+  "black": 0.03,
+  "gamma": 1.1,
+  "contrast": 1.025,
+  "sat": 1.033,
+  "a": -0.33,
+  "b": -1.74
+ },
+ "plane": {
+  "black": 0.03,
+  "gamma": 1.14,
+  "contrast": 1.025,
+  "sat": 1.035,
+  "a": -0.55,
+  "b": -1.88
+ },
+ "ship": {
+  "black": 0.03,
+  "gamma": 1.12,
+  "contrast": 1.05,
+  "sat": 1.064,
+  "a": -0.58,
+  "b": -1.11
+ },
+ "globe": {
+  "black": 0.03,
+  "gamma": 1.08,
+  "contrast": 1.05,
+  "sat": 1.127,
+  "a": -0.6,
+  "b": 0.06
+ },
+ "ctrl": {
+  "black": 0.03,
+  "gamma": 0.6,
+  "contrast": 1.05,
+  "sat": 1.033,
+  "a": -2.73,
+  "b": 3.5
+ },
+ "ceo": {
+  "black": 0.03,
+  "gamma": 0.7,
+  "contrast": 0.975,
+  "sat": 1.364,
+  "a": -4.11,
+  "b": -2.07
+ }
+}

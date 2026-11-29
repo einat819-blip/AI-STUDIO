@@ -188,6 +188,62 @@ def _fill_floor(img, spec):
     return np.clip(out, 0, 255).astype(np.uint8)
 
 
+def _logo_swap(img, spec, state, i):
+    """Replace a truck mark by the company's cube mark (clean cases only).
+    spec: rect (x0,y0,x1,y1) of the truck mark in source px; template (optional, for tracking);
+    mask: "dark" (engraved/dark mark on a light plate) or "light" (white/orange mark on a dark sign);
+    size: glyph height in px; color / ring: glyph colours; blur: softness to match the footage."""
+    sys.path.insert(0, os.path.dirname(__file__))
+    from overlays_v9 import company_logo
+    x0, y0, x1, y1 = spec["rect"]
+    dx = dy = 0
+    if spec.get("track"):
+        tx0, ty0, tx1, ty1 = spec["track"]
+        g = cv2.cvtColor(np.ascontiguousarray(img), cv2.COLOR_RGB2GRAY)
+        if "tpl" not in state:
+            state["tpl"] = g[ty0:ty1, tx0:tx1].copy()
+            state["off"] = (0, 0)
+        pad = int(spec.get("search", 70))
+        ox, oy = state["off"]
+        iox, ioy = int(round(ox)), int(round(oy))
+        sx0, sy0 = max(0, tx0 + iox - pad), max(0, ty0 + ioy - pad)
+        reg = g[sy0:ty1 + ioy + pad, sx0:tx1 + iox + pad]
+        r = cv2.matchTemplate(reg, state["tpl"], cv2.TM_CCOEFF_NORMED)
+        _, mx, _, loc = cv2.minMaxLoc(r)
+        if mx > 0.55:
+            nx, ny = sx0 + loc[0] - tx0, sy0 + loc[1] - ty0
+            ox, oy = (0.6 * ox + 0.4 * nx, 0.6 * oy + 0.4 * ny)   # light smoothing
+            state["off"] = (ox, oy)
+        dx, dy = int(round(state["off"][0])), int(round(state["off"][1]))
+    rx0, ry0, rx1, ry1 = x0 + dx, y0 + dy, x1 + dx, y1 + dy
+    blk = np.ascontiguousarray(img[ry0:ry1, rx0:rx1])
+    hsv = cv2.cvtColor(blk, cv2.COLOR_RGB2HSV)
+    if spec.get("mask", "dark") == "dark":
+        m = (hsv[..., 2] < spec.get("v_max", 120)).astype(np.uint8)
+    else:
+        white = (hsv[..., 1] < 80) & (hsv[..., 2] > 165)
+        orange = (hsv[..., 0] >= 5) & (hsv[..., 0] <= 26) & (hsv[..., 1] > 130) & (hsv[..., 2] > 140)
+        m = (white | orange).astype(np.uint8)
+    m = cv2.dilate(m, np.ones((5, 5), np.uint8))
+    clean = cv2.inpaint(blk, m, 6, cv2.INPAINT_TELEA)
+    size = int(spec["size"])
+    ss = 3
+    lrgb, la = company_logo(size, 1.0, 0.0 if spec.get("no_ring") else 1.0,
+                            line=tuple(spec.get("color", (255, 255, 255))), ring_rgb=spec.get("ring"))
+    if spec.get("blur"):
+        lrgb = cv2.GaussianBlur(lrgb, (0, 0), spec["blur"])
+        la = cv2.GaussianBlur(la[..., 0], (0, 0), spec["blur"])[..., None]
+    h, w = clean.shape[:2]
+    gx, gy = (w - size) // 2 + spec.get("ox", 0), (h - size) // 2 + spec.get("oy", 0)
+    out = clean.astype(np.float32)
+    ya, yb, xa, xb = max(0, gy), min(h, gy + size), max(0, gx), min(w, gx + size)
+    a_ = la[ya - gy:yb - gy, xa - gx:xb - gx] * spec.get("alpha", 1.0)
+    out[ya:yb, xa:xb] = out[ya:yb, xa:xb] * (1 - a_) + lrgb[ya - gy:yb - gy, xa - gx:xb - gx] * a_
+    img = img.copy()
+    img[ry0:ry1, rx0:rx1] = np.clip(out, 0, 255).astype(np.uint8)
+    return img
+
+
 def _soften_patch(img, spec):
     """Blur and darken everything below spec["y0"] (source px) with a soft ramp,
     so unwanted small print becomes an out-of-focus luxury vignette."""
@@ -251,6 +307,7 @@ def render_clip_py(E, seg, out):
                             "-c:v", "libx264", "-preset", "fast", *INTERMEDIATE_Q(E), out], stdin=subprocess.PIPE)
     patches = seg.get("patches") or ([seg["patch"]] if seg.get("patch") else [])
     pad_b = int(seg.get("pad_bottom", 0))
+    swap_state = {}
     lift = seg.get("lift")
     lift_alpha = None
     grade_lut = None
@@ -276,6 +333,8 @@ def render_clip_py(E, seg, out):
                 img = _soften_patch(img, pt)
             elif kind == "fill_floor":
                 img = _fill_floor(img, pt)
+            elif kind == "logo_swap":
+                img = _logo_swap(img, pt, swap_state, i)
         fz = seg.get("freeze_at")
         if fz is not None and t >= fz:
             if frozen is None:
@@ -359,8 +418,18 @@ def render_clip_py(E, seg, out):
         if seg.get("overlays"):
             sys.path.insert(0, os.path.dirname(__file__))
             from overlays_v8 import OVERLAYS
+            import overlays_v10  # noqa: F401  (registers its overlay kinds)
             fr = np.ascontiguousarray(fr).copy()
             for ov in seg["overlays"]:
+                if ov.get("track") == "red_marker":   # find the marker in the source frame, map it to the output
+                    rx0, ry0, rx1, ry1 = ov["roi"]
+                    hsv_r = cv2.cvtColor(np.ascontiguousarray(last[ry0:ry1, rx0:rx1]), cv2.COLOR_RGB2HSV)
+                    red = (((hsv_r[..., 0] < 8) | (hsv_r[..., 0] > 172)) & (hsv_r[..., 1] > 150) & (hsv_r[..., 2] > 120)).astype(np.uint8)
+                    ys_, xs_ = np.nonzero(red)
+                    if len(xs_) > 30:
+                        px, py = rx0 + xs_.mean(), ry0 + ys_.mean()
+                        ov["_pos"] = (M[0, 0] * px + M[0, 2], M[1, 1] * py + M[1, 2])
+                        ov["_scale"] = float(s)
                 fr = OVERLAYS[ov["kind"]](fr, ov, seg["start"] + t, ov_cache)
         enc.stdin.write(np.ascontiguousarray(fr).tobytes())
     dec.stdout.read()
@@ -909,7 +978,9 @@ def mix_audio(E, by_id, total, narration=None, vo_spans=None, words=None):
             fo = min(0.4, dur / 3) if not name.startswith("@clip:") else 0.03
         else:
             fo = 0.01
-        put(sfx_duck if sopt.get("duck") else sfx, x, t0, db(gdb), 0.01 if name.startswith("room") else 0.0, fo)
+        fo = sopt.get("fout", fo)
+        fi = sopt.get("fin", 0.01 if name.startswith("room") else 0.0)
+        put(sfx_duck if sopt.get("duck") else sfx, x, t0, db(gdb), fi, fo)
 
     # ducking: music dips under the voice (real narration envelope, or the
     # estimated VO spans in draft mode so SFX/music balance matches the final)

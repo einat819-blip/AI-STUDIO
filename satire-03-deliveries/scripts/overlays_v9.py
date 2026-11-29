@@ -37,7 +37,7 @@ def _ss(x):
 
 
 # ------------------------------------------------------------------ the company logo, as vectors
-def company_logo(size, p_cube, p_ring, line=(255, 255, 255), ss=3):
+def company_logo(size, p_cube, p_ring, line=(255, 255, 255), ss=3, ring_rgb=None):
     """Isometric cube drawn stroke by stroke (p_cube 0..1) and the orange swoosh
     sweeping under it (p_ring 0..1). Returns float RGBA (size x size x 4, 0..255 / 0..1)."""
     S = size * ss
@@ -90,6 +90,8 @@ def company_logo(size, p_cube, p_ring, line=(255, 255, 255), ss=3):
         ImageDraw.Draw(mask).polygon(poly, fill=255)
         yy = np.linspace(0, 1, S)[:, None, None]
         col = np.array(ORANGE_A, np.float32) * (1 - yy) + np.array(ORANGE_B, np.float32) * yy
+        if ring_rgb is not None:
+            col = np.array(ring_rgb, np.float32) + 0 * yy
         col = np.broadcast_to(col, (S, S, 3))
         ar = np.asarray(im).astype(np.float32)
         m = np.asarray(mask).astype(np.float32)[..., None] / 255.0
@@ -184,6 +186,24 @@ def _screen(f, add):
     return 255 - (255 - f) * (1 - np.clip(add, 0, 1) / 1.0)
 
 
+def _swoosh_draw(f, cx, cy, width, p):
+    """tapered orange crescent (the company mark's swoosh), revealed left-to-right by p (0..1)"""
+    n = 80
+    xs = np.linspace(-width / 2, width / 2, n)
+    u = np.linspace(0, 1, n)
+    ys = cy + 26 * np.sin(np.pi * (u - 0.5) * 0.9) * -1 + 22 * (u - 0.5)
+    thick = 16 * np.sin(np.pi * (0.06 + 0.94 * u)) ** 0.9 + 1.5
+    upto = max(2, int(n * p))
+    pts_t = [(cx + xs[i], ys[i] - thick[i] / 2) for i in range(upto)]
+    pts_b = [(cx + xs[i], ys[i] + thick[i] / 2) for i in range(upto)][::-1]
+    lay = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(lay).polygon(pts_t + pts_b, fill=ORANGE_B + (255,))
+    g = lay.filter(ImageFilter.GaussianBlur(10))
+    lay = Image.alpha_composite(g, lay)
+    rgb, a = to_np(lay)
+    return comp(f, rgb, a, 0, 0, 1.0)
+
+
 # ------------------------------------------------------------------ the slate
 def render_endslate_v9(E, seg, out, intermediate_q):
     C = E.ENDSLATE_V9
@@ -207,14 +227,15 @@ def render_endslate_v9(E, seg, out, intermediate_q):
     f3 = _font("Heebo-Bold.ttf", C["size3"])
     fa = _font("Heebo-Black.ttf", C["size_ast"])
     l1, _ = _line_layout(["משלוחים"], f1, 540, C["y1"], 0, color=(255, 255, 255), glow=0.35)
+    sg = C.get("slogan_grad", (GOLD_TOP, GOLD_BOT))
     l2, w2 = _line_layout(["לכל", "חלקי", "הארץ!"], f2, 540, C["y2"], int(C["size2"] * 0.30),
-                          gradient=(GOLD_TOP, GOLD_BOT), glow=0.28)
-    ast = _text_layer("*", fa, gradient=(GOLD_TOP, GOLD_BOT), glow=0.5)
+                          gradient=sg, glow=0.28)
+    ast = _text_layer("*", fa, gradient=sg, glow=0.5)
     ast_x = int(540 - w2 / 2 - ast[2][0] * 0.35 - ast[0].shape[1] / 2 - 22)
     ast_y = int(C["y2"] - C["size2"] * 0.40 - ast[0].shape[0] / 2)
     # fine print: asterisk (right) + three words
     fa2 = _font("Heebo-Black.ttf", int(C["size3"] * 1.25))
-    ast3 = _text_layer("*", fa2, gradient=(GOLD_TOP, GOLD_BOT), shadow=0.4)
+    ast3 = _text_layer("*", fa2, gradient=sg, shadow=0.4)
     l3, w3 = _line_layout(["הפריפריה", "נמכרת", "בנפרד."], f3, 540 - (ast3[2][0] + 14) / 2, C["y3"],
                           int(C["size3"] * 0.30), color=(246, 248, 255))
     ast3_x = int(540 + w3 / 2 + 14 - (ast3[2][0] + 14) / 2 + ast3[2][0] / 2 - ast3[0].shape[1] / 2 + 8)
@@ -230,6 +251,8 @@ def render_endslate_v9(E, seg, out, intermediate_q):
 
     # --- studio card assets
     logo = Image.open(os.path.join(ROOT, "source", "images", "ainati_logo_original.webp")).convert("RGBA")
+    bbox = logo.split()[3].point(lambda v: 255 if v > 24 else 0).getbbox()   # the wordmark, without its transparent margins
+    logo = logo.crop(bbox)
     lw = C["studio_logo_w"]
     logo = logo.resize((lw, round(logo.height * lw / logo.width)), Image.LANCZOS)
     rl, al = to_np(logo)
@@ -275,6 +298,11 @@ def render_endslate_v9(E, seg, out, intermediate_q):
                 k = ease((t - tw) / 0.32, "out")
                 if k > 0:
                     f = comp(f, rgb, a, x, int(y + 38 * (1 - k)), k)
+            # the company swoosh draws itself under the slogan
+            if C.get("underline"):
+                ku = ease((t - C["t_under"]) / 0.55)
+                if ku > 0:
+                    f = _swoosh_draw(f, 540, C["y2"] + C["size2"] * 0.62, int(w2 * 0.92), ku)
             # sheen across the finished slogan
             ks = (t - C["t_sheen"]) / 0.9
             if 0 < ks < 1:
@@ -300,7 +328,7 @@ def render_endslate_v9(E, seg, out, intermediate_q):
             if kr > 0:
                 half = int(250 * kr)
                 yr = C["y3"] - 92
-                f[yr:yr + 3, 540 - half:540 + half] = f[yr:yr + 3, 540 - half:540 + half] * 0.35 + np.array([232, 190, 100], np.float32) * 0.65
+                f[yr:yr + 3, 540 - half:540 + half] = f[yr:yr + 3, 540 - half:540 + half] * 0.35 + np.array(C.get("rule_rgb", (232, 190, 100)), np.float32) * 0.65
             for (rgb, a, x, y, w), tw in zip(l3, C["foot_t"]):
                 k = ease((t - tw) / 0.28, "out")
                 if k > 0:
