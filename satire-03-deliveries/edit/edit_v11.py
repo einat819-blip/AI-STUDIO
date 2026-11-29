@@ -81,7 +81,7 @@ say(4, Eo[3] + 0.30)                           # a beat, then "אשכול?!" (a 
 cutSmile = Eo[4] + 0.36                        # let the reaction land, then the forced smile
 say(5, cutSmile + 0.08)                        # "אה..." (said over the smile)
 say(6, Eo[5] + 0.26)                           # "אז אתם במסלול המיוחד שלנו."
-cutVIP = V[6] + word_at(6, 3) - 0.07           # the card arrives on "המיוחד"          (solution 1)
+cutVIP = V[6] + word_at(6, 3) + 0.02           # the card arrives on "המיוחד" (the caption page changes on the cut)  (solution 1)
 say(7, Eo[6] + 0.16)                           # "מסלול פרימיום לתושבי הפריפריה."
 cutRibbon = Eo[7] + 0.20                       # accent on the ribbon (same shot): fanfare + light
 cutPitch = cutRibbon + 0.78                    # back to the SAME agent take             (solution 2)
@@ -290,7 +290,8 @@ for i, (txt, hl, opt) in enumerate(LINES):
 # ------------------------------------------------------------------ score: one theme, developing
 JB = 60 / 124 * 4
 MUSIC = [
-    # the opening card is silent (dry): the jingle comes in 0.22 s BEFORE the cut to the commercial
+    # the opening card: a soft pad underneath (no dead air), the jingle comes in 0.22 s BEFORE the cut to the commercial
+    (*at(0.0), "logo_pad", 0.0, at(HOOK - 0.04), -19.0, 1.0, 0.18),
     (*at(HOOK - 0.22), "jingle_commercial", 0.0, at(V[4]), 0.0, 0.10, 0.008),                 # the promise / dead on "אשכול"
     (*at(cutSmile - 0.22), "jingle_commercial", JB * 4, at(Eo[7]), -5.0, 0.20, 0.01),         # J-cut: "as if all is fine" returns under the cut
     (*at(cutRibbon - _score["fanfare_d_hit"]), "theme_fanfare_d", 0.0, at(cutPitch), -3.0, 0.0, 0.10),
@@ -308,8 +309,8 @@ CLIP7 = "@clip:" + C + "S07_pickup_point_boxes.mp4"
 _H = HOOK_V11
 SFX = [
     # opening card
-    (*at(0.03), "click", -9, 0.0, None),
-    (*at(_H["t_key"]), "hook_thud", -5, 0.0, None),
+    (*at(0.03), "click", -7, 0.0, None),
+    (*at(_H["t_key"]), "hook_thud", -2, 0.0, None),
     (*at(_H["t_rest"][0]), "click", -14, 0.0, None),
     (*at(_H["t_rest"][1]), "click", -14, 0.0, None),
     (*at(_H["t_whisper"][0]), "typing", -17, 0.0, 0.8, dict(fout=0.15)),
@@ -327,8 +328,8 @@ SFX = [
     (*at(V[9]), "room_office", 0, 0.0, round(cutHero - V[9], 3)),
     (*at(cutHero - 0.20), "applause", -19, 0.0, round(cutPick - cutHero + 0.45, 3), dict(duck=True, fin=0.25, fout=0.30)),
     (*at(V[12] + word_at(12, 1) - 0.13), "cash_register", -19, 0.0, 0.7),
-    (*at(cutPick), CLIP7, -12, 1.55, round(cutFlag - cutPick, 3), dict(duck=True, gate_db=-26)),
-    (*at(cutPick - 0.25), "room_rural", -4, 0.0, round(cutFlag - cutPick + 0.25, 3), dict(fin=0.25)),
+    (*at(cutPick), CLIP7, -15, 1.55, round(cutFlag - cutPick, 3), dict(duck=True, gate_db=-26)),
+    (*at(cutPick - 0.25), "room_rural", -6, 0.0, round(cutFlag - cutPick + 0.25, 3), dict(fin=0.25)),
     (*at(cutFlag - 0.20), "room_rural", -2, 0.0, round(cutMap - cutFlag + 0.20, 3), dict(fin=0.20)),
     (*at(V[20]), "room_office", -2, 0.0, round(cutChina - V[20], 3)),
     (*at(cutPlane + 0.1), "plane_flyby", -22, 0.0, 2.2),
