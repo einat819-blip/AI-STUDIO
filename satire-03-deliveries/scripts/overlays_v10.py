@@ -63,13 +63,16 @@ def official_wipe(fr, ov, t, cache):
 
 # ------------------------------------------------------------------ CEO lower third
 def ceo_title(fr, ov, t, cache):
+    """TV / corporate-statement lower third. Options (all optional):
+    size_title, size_sub, plate_w, plate_h, logo, tag (small orange chip above the plate)."""
     if "ct" not in cache:
-        W = 920
-        rgb1, a1, (w1, h1, p1) = _text_layer(ov["title"], font("Heebo-Black.ttf", 68), color=(255, 255, 255), pad=10,
-                                             shadow=0.0)
-        rgb2, a2, (w2, h2, p2) = _text_layer(ov["sub"], font("Heebo-Medium.ttf", 46), color=(255, 196, 120), pad=10,
-                                             shadow=0.0)
-        Hh = 226
+        W = ov.get("plate_w", 920)
+        Hh = ov.get("plate_h", 226)
+        Ls = ov.get("logo", 150)
+        rgb1, a1, (w1, h1, p1) = _text_layer(ov["title"], font("Heebo-Black.ttf", ov.get("size_title", 68)),
+                                             color=(255, 255, 255), pad=10, shadow=0.0)
+        rgb2, a2, (w2, h2, p2) = _text_layer(ov["sub"], font("Heebo-Medium.ttf", ov.get("size_sub", 46)),
+                                             color=(255, 196, 120), pad=10, shadow=0.0)
         plate, pad = _plate(W, Hh, radius=16)
         base = np.asarray(plate).astype(np.float32)
         brgb, ba = base[..., :3], base[..., 3:4] / 255.0
@@ -78,16 +81,32 @@ def ceo_title(fr, ov, t, cache):
         barA = np.zeros_like(ba); barA[pad:pad + Hh, pad + W - 14:pad + W] = 1.0
         brgb = brgb * (1 - barA) + bar * barA
         ba = np.maximum(ba, barA)
-        lrgb, la = company_logo(150, 1.0, 1.0)
-        brgb = comp(brgb.copy(), lrgb, la, pad + 22, pad + Hh // 2 - 80, 1.0)
-        ba = np.maximum(ba, 0)  # alpha already covers the plate
+        lrgb, la = company_logo(Ls, 1.0, 1.0)
+        brgb = comp(brgb.copy(), lrgb, la, pad + 14, pad + Hh // 2 - Ls // 2 - int(Ls * 0.04), 1.0)
         # the two text lines (right-aligned to the orange bar)
+        gap = ov.get("line_gap", 104)
+        top = pad + (Hh - (h1 + 20 + (gap - h1 // 2) + h2)) // 2 if False else pad + 18
         tx1 = pad + W - 38 - rgb1.shape[1] + 10
-        ty1 = pad + 18 - 10
-        brgb = comp(brgb.copy(), rgb1, a1, tx1, ty1 + 10, 1.0)
+        brgb = comp(brgb.copy(), rgb1, a1, tx1, top, 1.0)
         tx2 = pad + W - 38 - rgb2.shape[1] + 10
-        brgb = comp(brgb.copy(), rgb2, a2, tx2, pad + 18 + 104, 1.0)
-        cache["ct"] = (np.clip(brgb, 0, 255), ba, pad)
+        brgb = comp(brgb.copy(), rgb2, a2, tx2, top + gap, 1.0)
+        brgb = np.clip(brgb, 0, 255)
+        if ov.get("tag"):    # small orange chip stuck to the top edge of the plate: "official statement"
+            trgb, ta, (tw, th, tp) = _text_layer(ov["tag"], font("Heebo-Bold.ttf", 32), color=(255, 255, 255), pad=6,
+                                                 shadow=0.0)
+            cw, ch = tw + 40, th + 22
+            chip = np.zeros((ch, cw, 3), np.float32); chip[:] = ORANGE
+            chip = comp(chip, trgb, ta, (cw - trgb.shape[1]) // 2, (ch - trgb.shape[0]) // 2, 1.0)
+            Hn = ba.shape[0] + ch - 10
+            nrgb = np.zeros((Hn, ba.shape[1], 3), np.float32)
+            na = np.zeros((Hn, ba.shape[1], 1), np.float32)
+            nrgb[ch - 10:] = brgb
+            na[ch - 10:] = ba
+            x0 = pad + W - 14 - cw - 24
+            nrgb[0:ch, x0:x0 + cw] = chip
+            na[0:ch, x0:x0 + cw] = 1.0
+            brgb, ba = np.clip(nrgb, 0, 255), na
+        cache["ct"] = (brgb, ba, pad)
     rgb, a, pad = cache["ct"]
     t_in, t_out = ov["t_in"], ov["t_out"]
     kin = ease((t - t_in) / 0.30, "out")

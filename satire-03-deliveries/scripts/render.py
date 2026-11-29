@@ -419,6 +419,7 @@ def render_clip_py(E, seg, out):
             sys.path.insert(0, os.path.dirname(__file__))
             from overlays_v8 import OVERLAYS
             import overlays_v10  # noqa: F401  (registers its overlay kinds)
+            import overlays_v11  # noqa: F401
             fr = np.ascontiguousarray(fr).copy()
             for ov in seg["overlays"]:
                 if ov.get("track") == "red_marker":   # find the marker in the source frame, map it to the output
@@ -779,8 +780,10 @@ def build_captions(E, by_id, total, words_override=None):
         for ln, real in zip(lines, words_override["lines"]):
             t0 = real[0]["start"]
             anchor = ln["start"]
-            # captions lead the voice by 2 frames so each word is readable as it is spoken
-            ln["words"] = [(w["w"], anchor + w["start"] - t0 - 0.066, anchor + w["end"] - t0) for w in real]
+            # captions lead the voice by CAPTIONS["lead"] seconds (default 2 frames); V11 uses 0: a word is never
+            # on the screen before the narrator says it
+            lead = (getattr(E, "CAPTIONS", None) or {}).get("lead", 0.066)
+            ln["words"] = [(w["w"], anchor + w["start"] - t0 - lead, anchor + w["end"] - t0) for w in real]
             ln["end"] = anchor + real[-1]["end"] - t0
     events = []
     cfg = getattr(E, "CAPTIONS", None)
@@ -1163,7 +1166,10 @@ def main():
         recipe = json.dumps({k: v for k, v in sg.items() if k not in ("start", "start_f")}, sort_keys=True, default=str)
         recipe += json.dumps([E.W, E.H, E.FPS, getattr(E, "LOSSLESS_INTERMEDIATES", False),
                               getattr(E, "ENDCARD_V4", None), getattr(E, "ENDCARD_REVEAL", None),
-                              getattr(E, "ENDCARD_V7", None), getattr(E, "ENDSLATE_V8", None), getattr(E, "ENDSLATE_V9", None),
+                              getattr(E, "ENDCARD_V7", None), getattr(E, "ENDSLATE_V8", None),
+                              # slate / hook settings only matter to their own segments (a tweak must not re-render the clips)
+                              getattr(E, "ENDSLATE_V9", None) if sg["kind"] in ("endslate_v9", "endcard_v7") or not getattr(E, "HOOK_V11", None) else None,
+                              getattr(E, "HOOK_V11", None) if sg["kind"] == "hook_v11" else None,
                               getattr(E, "GRAPHICS_REV", 0)], default=str)
         key = hashlib.sha1(recipe.encode()).hexdigest()
         keyf = out + ".key"
@@ -1182,6 +1188,10 @@ def main():
             render_endcard_v4(E, sg, out)
         elif sg["kind"] == "endcard_v7":
             render_endcard_v7(E, sg, out)
+        elif sg["kind"] == "hook_v11":
+            sys.path.insert(0, os.path.dirname(__file__))
+            from overlays_v11 import render_hook_v11
+            render_hook_v11(E, sg, out, INTERMEDIATE_Q(E))
         elif sg["kind"] == "endslate_v9":
             sys.path.insert(0, os.path.dirname(__file__))
             from overlays_v9 import render_endslate_v9

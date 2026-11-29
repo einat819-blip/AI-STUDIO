@@ -370,6 +370,25 @@ def impact():
     return reverb(boom + crack, wet=0.35, dur=2.2, damp_hz=4000)
 
 
+# 19. V11 hook: a dry low thud for the slammed word
+def hook_thud():
+    n = int(0.9 * SR)
+    boom = sine(np.geomspace(115, 40, n), n) * env_exp(n, 0.20, 0.003)
+    tick = hp(noise(0.9, "white", rng), 2500) * env_exp(n, 0.02, 0.0005) * 0.22
+    return reverb(boom + tick, wet=0.12, dur=0.6, damp_hz=3500)
+
+
+# 20. V11 "solution counter": a bright notification ding, higher each time (the absurdity meter)
+def ding(note, low=False):
+    out = silence(1.3)
+    out = place(out, bell(midi(nm(note)), 1.0, tau=0.17), 0.0, 0.62)
+    out = place(out, bell(midi(nm(note)) + 12, 0.8, tau=0.10), 0.0, 0.20)
+    if low:   # the last one lands with a weight
+        n = int(0.7 * SR)
+        out = place(out, sine(np.geomspace(95, 42, n), n) * env_exp(n, 0.2, 0.003), 0.0, 0.55)
+    return reverb(out, wet=0.10, dur=0.5, damp_hz=7000)
+
+
 if __name__ == "__main__":
     save("click", click(), -4)
     save("order_confirm", order_confirm(), -3)
@@ -397,3 +416,8 @@ if __name__ == "__main__":
     save("applause", applause(), -3)
     save("riser", riser(), -3)
     save("sting_official", sting_official(), -3)
+    save("hook_thud", hook_thud(), -3)
+    save("ding_1", ding("C5"), -5)
+    save("ding_2", ding("E5"), -5)
+    save("ding_3", ding("G5"), -4)
+    save("ding_4", ding("C6", low=True), -3)
