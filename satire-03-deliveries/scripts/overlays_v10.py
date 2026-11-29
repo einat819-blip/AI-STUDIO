@@ -138,7 +138,11 @@ def eshkol_marker(fr, ov, t, cache):
     cx, cy = x + ox * s, y + oy * s
     ld = np.zeros((H_, W_, 4), np.uint8)
     li = Image.fromarray(ld, "RGBA")
-    ImageDraw.Draw(li).line([(x, y + R * 1.12), (cx, cy - h / 2)], fill=ORANGE + (230,), width=max(3, int(s * 1.6)))
+    if cy < y:   # label above the ring: the leader runs from the ring's top to the chip's bottom edge
+        p0, p1 = (x, y - R * 1.12), (cx, cy + h / 2)
+    else:
+        p0, p1 = (x, y + R * 1.12), (cx, cy - h / 2)
+    ImageDraw.Draw(li).line([p0, p1], fill=ORANGE + (230,), width=max(3, int(s * 1.6)))
     lr, la_ = to_np(li)
     fr = comp(fr, lr, la_, 0, 0, kk)
     return comp(fr, brgb, ba, int(cx - ba.shape[1] / 2), int(cy - ba.shape[0] / 2 + 10 * (1 - kk)), kk)

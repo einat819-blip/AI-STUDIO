@@ -195,7 +195,7 @@ _PLAN = [
                          zoom_t0=round(V[19] - cutMap - 0.10, 3), zoom_t1=round(V[19] - cutMap + 0.40, 3),
                          ease="inout",
                          overlays=[dict(kind="eshkol_marker", track="red_marker", roi=(420, 650, 545, 790),
-                                        t_on=round(V[19] - 0.12, 3), label="אשכול", label_off=(-62, 132),
+                                        t_on=round(V[19] - 0.12, 3), label="אשכול", label_off=(34, -96),
                                         radius_src=40)])),
     ("box", cutChina, dict(src=C + "S11_package_world_journey.mp4", tin=0.00, zoom=1.0, zoom_to=1.08,
                            ease="linear", overlays=[TRACKER])),
@@ -264,9 +264,9 @@ MUSIC = [
     (*at(cutMap - 0.15), "jingle_commercial", JB * 8, at(V[19]), -3.0, 0.12, 0.008),          # corporate again / dead on "מבחינתנו"
     (*at(tHit - _score["epic_hit"]), "theme_epic", 0.0, at(V[22] - 0.05), 0.0, 0.0, 0.01),    # the journey, the hit on "לישראל"
     (*at(cutCtrl), "tension_control_room", 0.0, at(tError), -6.0, 0.05, 0.01),               # crisis
-    (*at(cutCEO - 0.30), "jingle_commercial", JB * 2, at(cutEnd), -10.0, 0.30, 0.02, dict(lowpass=900)),  # J-cut: office muzak
-    (*at(Eo[24] - _score["finale_hit"] - 0.03), "theme_finale", 0.0, at(V[25] - 0.02), -1.0, 0.0, 0.008),
-    (*at(tTr + 0.05), "logo_pad", 0.0, None, -8.0, 0.05, 0.8),
+    (*at(cutCEO - 0.30), "jingle_commercial", JB * 2, at(cutEnd), -6.0, 0.30, 0.02, dict(lowpass=900)),  # J-cut: office muzak
+    (*at(Eo[24] - _score["finale_hit"] - 0.03), "theme_finale", 0.0, at(V[25] - 0.02), -2.0, 0.0, 0.008),
+    (*at(tTr + 0.05), "logo_pad", 0.0, None, -5.0, 0.05, 0.8),
 ]
 
 CLIP7 = "@clip:" + C + "S07_pickup_point_boxes.mp4"
@@ -284,14 +284,14 @@ SFX = [
     (*at(V[19]), "room_office", -2, 0.0, round(cutChina - V[19], 3)),
     (*at(cutPlane + 0.1), "plane_flyby", -22, 0.0, 2.2),
     (*at(cutShip + 0.15), "ship_horn", -22, 0.0, 1.6),
-    (*at(tErr0), "computer_error", -4, 0.0, None),                                           # the error, on the frozen frame
+    (*at(tErr0), "computer_error", -6.5, 0.0, None),                                           # the error, on the frozen frame
     (*at(V[22] - 0.30), "room_office", -6, 0.0, round(cutCtrl - V[22] + 0.30, 3)),
-    (*at(cutCtrl), "alarm_beeps", -9, 0.0, 1.05, dict(duck=True)),
+    (*at(cutCtrl), "alarm_beeps", -10.5, 0.0, 1.05, dict(duck=True)),
     (*at(cutCtrl + 0.15), "typing", -16, 0.0, round(V[23] - cutCtrl - 0.15, 3), dict(duck=True)),
     (*at(cutCtrl - 0.15), "room_office", -2, 0.0, round(cutCEO - cutCtrl + 0.15, 3), dict(fin=0.15)),
     (*at(tError), "computer_error", -11, 0.0, None),
     (*at(cutCEO - 0.12), "sting_official", -7, 0.0, None),                                   # the official-release sting
-    (*at(cutCEO), "room_office", -6, 0.0, round(cutEnd - cutCEO, 3)),
+    (*at(cutCEO), "room_office", -4, 0.0, round(cutEnd - cutCEO, 3)),
 ]
 
 DUCK_EXTRA = []
@@ -314,7 +314,7 @@ ENDSLATE_V9 = dict(
     rule_rgb=(255, 150, 60), underline=True, t_under=_te(Eo[24] - 0.45),
     t_sheen=_te(Eo[24] + 0.04), t_ast=_te(Eo[24] + 0.20), t_rule=_te(V[25] - 0.14),
     foot_t=[_te(V[25] + word_at(25, k) - 0.05) for k in range(3)],
-    t_tr=_te(tTr), studio_logo_y=820, studio_logo_w=900, tag_size=84, tag_y=1085, tag_gap=112,
+    t_tr=_te(tTr), studio_logo_y=820, studio_logo_w=900, tag_size=74, tag_y=1085, tag_gap=100,
 )
 
 if __name__ == "__main__":

@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """Audio QC: integrated loudness, true peak, and loudness JUMPS along the film.
 
-  python3 scripts/qc_audio.py renders/V10.mp4 [--jump 6]
+  python3 scripts/qc_audio.py renders/V10.mp4 [--jump 5]
 
 Uses ffmpeg's ebur128 filter (momentary loudness, 400 ms window, 10 Hz log). Reports
   - integrated loudness (LUFS), loudness range, true peak (dBTP)
@@ -14,31 +14,38 @@ import subprocess
 import sys
 
 path = sys.argv[1]
-jump = float(sys.argv[sys.argv.index("--jump") + 1]) if "--jump" in sys.argv else 6.0
+jump = float(sys.argv[sys.argv.index("--jump") + 1]) if "--jump" in sys.argv else 5.0
 
-r = subprocess.run(["ffmpeg", "-nostats", "-i", path, "-vn", "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-"],
+r = subprocess.run(["ffmpeg", "-v", "verbose", "-nostats", "-i", path, "-vn", "-af", "ebur128=peak=true:framelog=verbose", "-f", "null", "-"],
                    capture_output=True, text=True).stderr
 rows = []
-for m in re.finditer(r"t:\s*([\d.]+)\s+M:\s*(-?[\d.]+|-inf)\s+S:\s*(-?[\d.]+|-inf)", r):
+for m in re.finditer(r"t:\s*([\d.]+)\s+TARGET:\S+\s+LUFS\s+M:\s*(-?[\d.]+|-inf)\s+S:\s*(-?[\d.]+|-inf)", r):
     t = float(m.group(1))
     M = -120.0 if "inf" in m.group(2) else float(m.group(2))
     S = -120.0 if "inf" in m.group(3) else float(m.group(3))
     rows.append((t, M, S))
 summ = r.split("Summary:")[-1]
 print(summ.strip())
+print(f"\n({len(rows)} loudness samples parsed)")
+assert rows, "no loudness samples parsed"
 
-print("\nprofile (momentary loudness, LUFS, max per second):")
+print("\nprofile (short-term loudness, LUFS, once per second):")
 if rows:
     sec = {}
     for t, M, S in rows:
-        sec.setdefault(int(t), []).append(M)
-    print("  " + "  ".join(f"{s:02d}:{max(v):6.1f}" for s, v in sorted(sec.items())))
+        sec.setdefault(int(t), []).append(S)
+    print("  " + "  ".join(f"{s:02d}:{v[-1]:6.1f}" for s, v in sorted(sec.items())))
 
-print(f"\njumps > {jump} LU within 0.5 s:")
-n = 0
-for k in range(5, len(rows)):
-    a, b = rows[k - 5][1], rows[k][1]
-    if a > -45 and b > -45 and abs(b - a) > jump:
-        n += 1
-        print(f"  t={rows[k][0]:6.1f}s  {a:6.1f} -> {b:6.1f}  ({b - a:+.1f} LU)")
-print("  none" if n == 0 else f"  {n} places")
+print(f"\nshort-term (3 s) loudness moves > {jump} LU within 1 s (events; a side below -26 LUFS is a dead stop / silence, not counted):")
+ev = []
+for k in range(10, len(rows)):
+    a, b = rows[k - 10][2], rows[k][2]          # short-term loudness (3 s window), compared 1 s apart
+    if a > -26 and b > -26 and abs(b - a) > jump:
+        if ev and rows[k][0] - ev[-1]["t1"] < 0.8 and (b - a) * ev[-1]["d"] > 0:
+            ev[-1]["t1"] = rows[k][0]
+            ev[-1]["b"] = b
+        else:
+            ev.append(dict(t0=rows[k - 10][0], t1=rows[k][0], a=a, b=b, d=b - a))
+for e in ev:
+    print(f"  {e['t0']:5.1f}-{e['t1']:5.1f}s  {e['a']:6.1f} -> {e['b']:6.1f} LUFS  ({e['b'] - e['a']:+.1f} LU)")
+print("  none" if not ev else f"  {len(ev)} events")
