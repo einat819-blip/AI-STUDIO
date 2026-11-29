@@ -173,6 +173,7 @@ def _grade_lut(g):
     """L curve for a grade: black lift then gamma, as an 8-bit LUT on OpenCV Lab L (0..255)."""
     x = np.arange(256, dtype=np.float32) / 255.0
     y = g.get("black", 0.0) + (1 - g.get("black", 0.0)) * np.power(x, g.get("gamma", 1.0))
+    y = 0.5 + (y - 0.5) * g.get("contrast", 1.0)
     return np.clip(y * 255.0, 0, 255).astype(np.uint8)
 
 
@@ -223,6 +224,8 @@ def render_clip_py(E, seg, out):
     lift = seg.get("lift")
     lift_alpha = None
     grade_lut = None
+    frozen = None
+    ov_cache = {}
     last = None
     smax = 0
     for i in range(n):
@@ -239,14 +242,25 @@ def render_clip_py(E, seg, out):
                 img = _reveal_patch(img.copy(), pt, t)
             elif kind == "soften":
                 img = _soften_patch(img, pt)
+        fz = seg.get("freeze_at")
+        if fz is not None and t >= fz:
+            if frozen is None:
+                frozen = img.copy()
+            img = frozen
         if seg.get("grade"):
             if grade_lut is None:
                 grade_lut = _grade_lut(seg["grade"])
             img = _grade(np.ascontiguousarray(img), seg["grade"], grade_lut)
+        if fz is not None and seg.get("drain_at") is not None and t >= seg["drain_at"]:
+            # the colour drains out of the frozen frame: the success feeling stops
+            kd = min(1.0, (t - seg["drain_at"]) / 0.18) * seg.get("drain", 0.6)
+            gray = cv2.cvtColor(img, cv2.COLOR_RGB2GRAY)[..., None].astype(np.float32)
+            img = np.clip(img.astype(np.float32) * (1 - kd) + gray * kd * 0.92, 0, 255).astype(np.uint8)
         if seg.get("keys"):
-            z, cx, cy = _keyed(seg["keys"], t)
+            z, cx, cy = _keyed(seg["keys"], fz if (fz is not None and t >= fz) else t)
         else:
-            p = _ease((t - t0) / max(t1 - t0, 1e-3), ease)
+            tz = fz if (fz is not None and t >= fz) else t
+            p = _ease((tz - t0) / max(t1 - t0, 1e-3), ease)
             z = z0 + (z1 - z0) * p
             cx = cx0 + (cx1 - cx0) * p
             cy = cy0 + (cy1 - cy0) * p
@@ -307,7 +321,13 @@ def render_clip_py(E, seg, out):
             reg = reg * (1 - la[..., None]) + g.astype(np.float32) * la[..., None]
             fr = fr.copy()
             fr[ty:ty + th, tx:tx + tw] = np.clip(reg, 0, 255).astype(np.uint8)
-        enc.stdin.write(fr.tobytes())
+        if seg.get("overlays"):
+            sys.path.insert(0, os.path.dirname(__file__))
+            from overlays_v8 import OVERLAYS
+            fr = np.ascontiguousarray(fr).copy()
+            for ov in seg["overlays"]:
+                fr = OVERLAYS[ov["kind"]](fr, ov, seg["start"] + t, ov_cache)
+        enc.stdin.write(np.ascontiguousarray(fr).tobytes())
     dec.stdout.read()
     dec.stdout.close()
     dec.wait()
@@ -706,6 +726,8 @@ def build_captions(E, by_id, total, words_override=None):
             txt = " ".join(parts).replace(" \\N ", "\\N")
             if style in ("Big", "Punch") and step == 0:
                 txt = "{\\fscx76\\fscy76\\t(0,130,\\fscx100\\fscy100)}" + txt
+            if cfg and cfg.get("blur"):
+                txt = "{\\blur%.1f}" % cfg["blur"] + txt
             if opt.get("top"):  # caption anchored to the top (MarginV = distance from the top)
                 txt = "{\\an8}" + txt
             events.append((s, e, style, txt, mv))
@@ -751,7 +773,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             rows.append(f"Dialogue: 0,{ass_time(s)},{ass_time(e)},SlateDesc,,0,0,0,,{{\\pos(540,840)}}{desc}")
     if draft and E.DRAFT_LABEL:
         total = segs[-1]["start"] + segs[-1]["dur"]
-        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7")), total)
+        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8")), total)
         rows.append(f"Dialogue: 2,{ass_time(0)},{ass_time(t_draft_end)},Draft,,0,0,0,,{{\\an7\\pos(44,140)}}{E.DRAFT_LABEL}")
     with open(path, "w", encoding="utf-8") as f:
         f.write(hdr + "\n".join(rows) + "\n")
@@ -1024,7 +1046,8 @@ def main():
         recipe = json.dumps({k: v for k, v in sg.items() if k not in ("start", "start_f")}, sort_keys=True, default=str)
         recipe += json.dumps([E.W, E.H, E.FPS, getattr(E, "LOSSLESS_INTERMEDIATES", False),
                               getattr(E, "ENDCARD_V4", None), getattr(E, "ENDCARD_REVEAL", None),
-                              getattr(E, "ENDCARD_V7", None)], default=str)
+                              getattr(E, "ENDCARD_V7", None), getattr(E, "ENDSLATE_V8", None),
+                              getattr(E, "GRAPHICS_REV", 0)], default=str)
         key = hashlib.sha1(recipe.encode()).hexdigest()
         keyf = out + ".key"
         if os.path.exists(out) and os.path.exists(keyf) and open(keyf).read() == key:
@@ -1042,6 +1065,10 @@ def main():
             render_endcard_v4(E, sg, out)
         elif sg["kind"] == "endcard_v7":
             render_endcard_v7(E, sg, out)
+        elif sg["kind"] == "endslate_v8":
+            sys.path.insert(0, os.path.dirname(__file__))
+            from overlays_v8 import render_endslate_v8
+            render_endslate_v8(E, sg, out, INTERMEDIATE_Q(E))
         else:
             render_endcard(E, sg, out)
         open(keyf, "w").write(key)
@@ -1075,7 +1102,7 @@ def main():
 
     logo_png = os.path.join(BUILD, "logo_small.png")
     pad = make_logo_png(E, logo_png)
-    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7"))
+    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8"))
 
     spans = [(l['start'] - 0.05, l['end'] + 0.1) for l in lines if not l['opt'].get('drop')]
     spans += [(at(by_id, sg, off), at(by_id, sg, off) + d) for sg, off, d in getattr(E, 'DUCK_EXTRA', [])]
@@ -1105,7 +1132,9 @@ def main():
     for sg in segs:  # segments where the logo would cover text printed in the picture
         if sg.get("hide_logo"):
             logo_on += f"*not(between(t,{sg['start']:.3f},{sg['start'] + sg['dur'] - 0.001:.3f}))"
-    fc = (f"[0:v][1:v]overlay=x={E.LOGO['x'] - pad}:y={E.LOGO['y'] - pad}:enable='{logo_on}'[v1];"
+    finish = getattr(E, "FINISH_VF", "")
+    base_in = f"[0:v]{finish}[v0];[v0]" if finish else "[0:v]"
+    fc = (f"{base_in}[1:v]overlay=x={E.LOGO['x'] - pad}:y={E.LOGO['y'] - pad}:enable='{logo_on}'[v1];"
           f"[v1]ass={ass}:fontsdir={fonts}[v]")
     run(["ffmpeg", "-v", "error", "-y", "-i", concat, "-i", logo_png, "-i", wav, "-filter_complex", fc,
          "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-preset", getattr(E, "FINAL_PRESET", "slow"), "-crf", str(getattr(E, "FINAL_CRF", 17)), "-profile:v", "high",
