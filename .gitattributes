@@ -3,3 +3,4 @@ satire-03-deliveries/renders/v6_draft.mp4 filter=lfs diff=lfs merge=lfs -text
 satire-03-deliveries/source/derived/*.mp4 filter=lfs diff=lfs merge=lfs -text
 satire-03-deliveries/renders/V7_FINAL.mp4 filter=lfs diff=lfs merge=lfs -text
 satire-03-deliveries/renders/V8.mp4 filter=lfs diff=lfs merge=lfs -text
+satire-03-deliveries/renders/V9.mp4 filter=lfs diff=lfs merge=lfs -text

@@ -1,0 +1,138 @@
+{
+ "billboard": {
+  "black": 0.03,
+  "gamma": 1.18,
+  "contrast": 1.0,
+  "sat": 0.876,
+  "a": 0.87,
+  "b": 4.21
+ },
+ "order": {
+  "black": 0.03,
+  "gamma": 0.98,
+  "contrast": 1.05,
+  "sat": 0.936,
+  "a": -0.1,
+  "b": -6.47
+ },
+ "agent": {
+  "black": 0.03,
+  "gamma": 0.84,
+  "contrast": 1.05,
+  "sat": 1.053,
+  "a": -0.71,
+  "b": 2.8
+ },
+ "smile": {
+  "black": 0.03,
+  "gamma": 0.94,
+  "contrast": 1.025,
+  "sat": 1.008,
+  "a": -1.07,
+  "b": 3.99
+ },
+ "vip": {
+  "black": 0.03,
+  "gamma": 0.84,
+  "contrast": 1.0,
+  "sat": 0.946,
+  "a": -1.12,
+  "b": -3.46
+ },
+ "ribbon": {
+  "black": 0.03,
+  "gamma": 0.82,
+  "contrast": 0.975,
+  "sat": 1.04,
+  "a": -0.66,
+  "b": -4.84
+ },
+ "pitch": {
+  "black": 0.03,
+  "gamma": 0.94,
+  "contrast": 1.025,
+  "sat": 1.003,
+  "a": -0.98,
+  "b": 4.72
+ },
+ "hero": {
+  "black": 0.03,
+  "gamma": 0.68,
+  "contrast": 1.025,
+  "sat": 1.138,
+  "a": -1.54,
+  "b": -2.36
+ },
+ "pickup": {
+  "black": 0.03,
+  "gamma": 1.06,
+  "contrast": 1.0,
+  "sat": 1.099,
+  "a": -0.73,
+  "b": -1.18
+ },
+ "flag": {
+  "black": 0.03,
+  "gamma": 1.12,
+  "contrast": 1.0,
+  "sat": 0.927,
+  "a": 1.47,
+  "b": -4.43
+ },
+ "map": {
+  "black": 0.03,
+  "gamma": 1.18,
+  "contrast": 0.95,
+  "sat": 0.945,
+  "a": 2.26,
+  "b": 1.18
+ },
+ "box": {
+  "black": 0.03,
+  "gamma": 1.1,
+  "contrast": 1.025,
+  "sat": 1.033,
+  "a": -0.33,
+  "b": -1.71
+ },
+ "plane": {
+  "black": 0.03,
+  "gamma": 1.14,
+  "contrast": 1.025,
+  "sat": 1.035,
+  "a": -0.54,
+  "b": -1.85
+ },
+ "ship": {
+  "black": 0.03,
+  "gamma": 1.12,
+  "contrast": 1.05,
+  "sat": 1.064,
+  "a": -0.58,
+  "b": -1.08
+ },
+ "globe": {
+  "black": 0.03,
+  "gamma": 1.08,
+  "contrast": 1.05,
+  "sat": 1.127,
+  "a": -0.59,
+  "b": 0.09
+ },
+ "ctrl": {
+  "black": 0.03,
+  "gamma": 0.6,
+  "contrast": 1.05,
+  "sat": 1.033,
+  "a": -2.72,
+  "b": 3.53
+ },
+ "ceo": {
+  "black": 0.03,
+  "gamma": 0.74,
+  "contrast": 1.0,
+  "sat": 1.344,
+  "a": -4.16,
+  "b": -1.87
+ }
+}

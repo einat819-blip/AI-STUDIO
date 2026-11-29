@@ -49,8 +49,8 @@ for sg in E.SEGMENTS:
     t += round(d * E.FPS)
     cuts.append(t / E.FPS)
 
-expected = [(txt.replace("\\N", " "), opt) for _, _, txt, _, opt in E.VO
-            if not opt.get("drop") and opt.get("caption", True)]
+expected = [(page.replace("\\N", " "), opt) for _, _, txt, _, opt in E.VO
+            if not opt.get("drop") and opt.get("caption", True) for page in txt.split("\\P")]
 problems = 0
 print(f"{'#':>2} {'on':>6} {'off':>6} {'full':>5} {'cps':>5}  text")
 for k, ln in enumerate(lines):

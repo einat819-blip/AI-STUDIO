@@ -159,6 +159,35 @@ def _reveal_patch(img, spec, t):
     return img
 
 
+def _fill_floor(img, spec):
+    """Replace everything below spec["y0"] (source px, padded canvas included) with a clean
+    gradient that continues the colours just above the line and settles into spec["color"].
+    No blur, no ghosts of what used to be there; light grain keeps it from banding."""
+    h, w = img.shape[:2]
+    y0, L = int(spec["y0"]), float(spec.get("feather", 120))
+    if spec.get("ref_color") is not None:   # start from a fixed colour (e.g. under a hard edge)
+        ref = np.broadcast_to(np.array(spec["ref_color"], np.float32), (w, 3)).copy()
+    else:
+        ref = img[max(0, y0 - 16):max(1, y0 - 2)].astype(np.float32).mean(axis=0)
+        ref = cv2.GaussianBlur(ref[None], (0, 0), spec.get("xsmooth", 22))[0]
+    tgt = np.array(spec.get("color", (22, 4, 9)), np.float32)
+    rows = np.arange(h, dtype=np.float32)[:, None]
+    k = np.clip((rows - y0) / L, 0, 1)
+    k = k * k * (3 - 2 * k)
+    base = ref[None] * (1 - k[..., None]) + tgt * k[..., None]
+    rp = float(spec.get("ramp", 28))
+    a = np.clip((rows - (y0 - rp)) / (2 * rp), 0, 1)
+    a = (a * a * (3 - 2 * a))[..., None]
+    if spec.get("glow"):  # the card "lights" the floor: a soft warm pool under its lower edge
+        gcol, gk, gr = spec["glow"]
+        yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+        pool = np.exp(-(((xx - w * spec.get("glow_x", 0.5)) / (gr * 1.5)) ** 2 + ((yy - (y0 + 40)) / gr) ** 2))
+        base = base + pool[..., None] * np.array(gcol, np.float32) * gk * (1 - k[..., None] * 0.55)
+    out = img.astype(np.float32) * (1 - a) + base * a
+    out += np.random.default_rng(11).normal(0, 1.3, out.shape).astype(np.float32) * a
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
 def _soften_patch(img, spec):
     """Blur and darken everything below spec["y0"] (source px) with a soft ramp,
     so unwanted small print becomes an out-of-focus luxury vignette."""
@@ -221,6 +250,7 @@ def render_clip_py(E, seg, out):
                             "-s", f"{E.W}x{E.H}", "-r", str(E.FPS), "-i", "-", "-vf", "format=yuv420p",
                             "-c:v", "libx264", "-preset", "fast", *INTERMEDIATE_Q(E), out], stdin=subprocess.PIPE)
     patches = seg.get("patches") or ([seg["patch"]] if seg.get("patch") else [])
+    pad_b = int(seg.get("pad_bottom", 0))
     lift = seg.get("lift")
     lift_alpha = None
     grade_lut = None
@@ -233,6 +263,8 @@ def render_clip_py(E, seg, out):
         if len(buf) == sw * sh * 3:
             last = np.frombuffer(buf, np.uint8).reshape(sh, sw, 3)
         img = last
+        if pad_b:
+            img = cv2.copyMakeBorder(np.ascontiguousarray(img), 0, pad_b, 0, 0, cv2.BORDER_REPLICATE)
         t = i / E.FPS
         for pt in patches:
             kind = pt.get("kind", "billboard")
@@ -242,6 +274,8 @@ def render_clip_py(E, seg, out):
                 img = _reveal_patch(img.copy(), pt, t)
             elif kind == "soften":
                 img = _soften_patch(img, pt)
+            elif kind == "fill_floor":
+                img = _fill_floor(img, pt)
         fz = seg.get("freeze_at")
         if fz is not None and t >= fz:
             if frozen is None:
@@ -267,8 +301,9 @@ def render_clip_py(E, seg, out):
         s = base * z
         smax = max(smax, s)
         ww, wh = E.W / s, E.H / s
+        sh_g = sh + pad_b
         cxp = float(np.clip(cx * sw, ww / 2, sw - ww / 2))
-        cyp = float(np.clip(cy * sh, wh / 2, sh - wh / 2))
+        cyp = float(np.clip(cy * sh_g, wh / 2, sh_g - wh / 2))
         M = np.float32([[s, 0, E.W / 2 - s * cxp], [0, s, E.H / 2 - s * cyp]])
         fr = cv2.warpAffine(img, M, (E.W, E.H), flags=cv2.INTER_LANCZOS4, borderMode=cv2.BORDER_REFLECT)
         if s > 1.7:
@@ -634,7 +669,7 @@ COL = {"yellow": "&H0000D4FF&", "red": "&H00303BFF&", "white": "&H00FFFFFF&"}
 
 def tokenize(text):
     toks = []
-    for part in text.replace("\\N", " \\N ").split(" "):
+    for part in text.replace("\\N", " \\N ").replace("\\P", " \\P ").split(" "):
         if part:
             toks.append(part)
     return toks
@@ -657,7 +692,7 @@ def estimate_words(text, start):
     times = []
     t = start
     for tok in tokenize(text):
-        if tok == "\\N":
+        if tok in ("\\N", "\\P"):
             continue
         d, pause = word_weight(tok)
         times.append((tok, t, t + d))
@@ -702,6 +737,12 @@ def build_captions(E, by_id, total, words_override=None):
         default = (cfg["punch_color"] if style == "Punch" else "white") if cfg else "white"
         mv = opt.get("marginv", 0)
         toks = tokenize(ln["text"])
+        page, tok_page = 0, []
+        for tok in toks:
+            if tok == "\\P":
+                page += 1
+            tok_page.append(page)
+        word_pages = [tp for tok, tp in zip(toks, tok_page) if tok not in ("\\N", "\\P")]
         onsets = [w[1] for w in ln["words"]]
         for step in range(len(onsets)):
             s = onsets[step]
@@ -710,18 +751,23 @@ def build_captions(E, by_id, total, words_override=None):
                 continue
             parts = []
             wi = 0
-            for tok in toks:
-                if tok == "\\N":
-                    parts.append("\\N")
+            cur = word_pages[step]            # a long line can be split in pages (\\P): only the current page is shown
+            for tok, tp in zip(toks, tok_page):
+                if tok == "\\P":
                     continue
-                colour = cols.get(ln["hl"].get(tok, default), cols["white"])
-                if wi > step:
-                    tag = "{\\alpha&HFF&}"
-                elif wi == step and cfg and cfg.get("fade_in"):
-                    tag = "{\\alpha&HFF&\\t(0,%d,\\alpha&H00&)}" % cfg["fade_in"]
-                else:
-                    tag = "{\\alpha&H00&}"
-                parts.append(f"{tag}{{\\c{colour}}}{tok}")
+                if tok == "\\N":
+                    if tp == cur:
+                        parts.append("\\N")
+                    continue
+                if tp == cur:
+                    colour = cols.get(ln["hl"].get(tok, default), cols["white"])
+                    if wi > step:
+                        tag = "{\\alpha&HFF&}"
+                    elif wi == step and cfg and cfg.get("fade_in"):
+                        tag = "{\\alpha&HFF&\\t(0,%d,\\alpha&H00&)}" % cfg["fade_in"]
+                    else:
+                        tag = "{\\alpha&H00&}"
+                    parts.append(f"{tag}{{\\c{colour}}}{tok}")
                 wi += 1
             txt = " ".join(parts).replace(" \\N ", "\\N")
             if style in ("Big", "Punch") and step == 0:
@@ -773,7 +819,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             rows.append(f"Dialogue: 0,{ass_time(s)},{ass_time(e)},SlateDesc,,0,0,0,,{{\\pos(540,840)}}{desc}")
     if draft and E.DRAFT_LABEL:
         total = segs[-1]["start"] + segs[-1]["dur"]
-        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8")), total)
+        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8", "endslate_v9")), total)
         rows.append(f"Dialogue: 2,{ass_time(0)},{ass_time(t_draft_end)},Draft,,0,0,0,,{{\\an7\\pos(44,140)}}{E.DRAFT_LABEL}")
     with open(path, "w", encoding="utf-8") as f:
         f.write(hdr + "\n".join(rows) + "\n")
@@ -1046,7 +1092,7 @@ def main():
         recipe = json.dumps({k: v for k, v in sg.items() if k not in ("start", "start_f")}, sort_keys=True, default=str)
         recipe += json.dumps([E.W, E.H, E.FPS, getattr(E, "LOSSLESS_INTERMEDIATES", False),
                               getattr(E, "ENDCARD_V4", None), getattr(E, "ENDCARD_REVEAL", None),
-                              getattr(E, "ENDCARD_V7", None), getattr(E, "ENDSLATE_V8", None),
+                              getattr(E, "ENDCARD_V7", None), getattr(E, "ENDSLATE_V8", None), getattr(E, "ENDSLATE_V9", None),
                               getattr(E, "GRAPHICS_REV", 0)], default=str)
         key = hashlib.sha1(recipe.encode()).hexdigest()
         keyf = out + ".key"
@@ -1065,6 +1111,10 @@ def main():
             render_endcard_v4(E, sg, out)
         elif sg["kind"] == "endcard_v7":
             render_endcard_v7(E, sg, out)
+        elif sg["kind"] == "endslate_v9":
+            sys.path.insert(0, os.path.dirname(__file__))
+            from overlays_v9 import render_endslate_v9
+            render_endslate_v9(E, sg, out, INTERMEDIATE_Q(E))
         elif sg["kind"] == "endslate_v8":
             sys.path.insert(0, os.path.dirname(__file__))
             from overlays_v8 import render_endslate_v8
@@ -1093,7 +1143,7 @@ def main():
             return f"{h:02d}:{m:02d}:{s_:02d},{ms:03d}"
         with open(os.path.splitext(out_path)[0] + ".srt", "w", encoding="utf-8") as f:
             for k, ln in enumerate([l for l in lines if not l["opt"].get("drop")], 1):
-                txt = ln["text"].replace("\\N", "\n")
+                txt = ln["text"].replace("\\P", " ").replace("\\N", "\n")
                 kept = [l for l in lines if not l["opt"].get("drop")]
                 nxt = kept[k]["start"] - 0.02 if k < len(kept) else total
                 f.write(f"{k}\n{srt_t(ln['start'])} --> {srt_t(min(ln['end'] + 0.3, nxt))}\n{txt}\n\n")
@@ -1101,8 +1151,9 @@ def main():
     write_ass(E, segs, events, ass, draft=draft)
 
     logo_png = os.path.join(BUILD, "logo_small.png")
-    pad = make_logo_png(E, logo_png)
-    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8"))
+    has_logo = bool(getattr(E, "LOGO", None))
+    pad = make_logo_png(E, logo_png) if has_logo else 0
+    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8", "endslate_v9"))
 
     spans = [(l['start'] - 0.05, l['end'] + 0.1) for l in lines if not l['opt'].get('drop')]
     spans += [(at(by_id, sg, off), at(by_id, sg, off) + d) for sg, off, d in getattr(E, 'DUCK_EXTRA', [])]
@@ -1134,10 +1185,15 @@ def main():
             logo_on += f"*not(between(t,{sg['start']:.3f},{sg['start'] + sg['dur'] - 0.001:.3f}))"
     finish = getattr(E, "FINISH_VF", "")
     base_in = f"[0:v]{finish}[v0];[v0]" if finish else "[0:v]"
-    fc = (f"{base_in}[1:v]overlay=x={E.LOGO['x'] - pad}:y={E.LOGO['y'] - pad}:enable='{logo_on}'[v1];"
-          f"[v1]ass={ass}:fontsdir={fonts}[v]")
-    run(["ffmpeg", "-v", "error", "-y", "-i", concat, "-i", logo_png, "-i", wav, "-filter_complex", fc,
-         "-map", "[v]", "-map", "2:a", "-c:v", "libx264", "-preset", getattr(E, "FINAL_PRESET", "slow"), "-crf", str(getattr(E, "FINAL_CRF", 17)), "-profile:v", "high",
+    if has_logo:
+        fc = (f"{base_in}[1:v]overlay=x={E.LOGO['x'] - pad}:y={E.LOGO['y'] - pad}:enable='{logo_on}'[v1];"
+              f"[v1]ass={ass}:fontsdir={fonts}[v]")
+        ins, amap = ["-i", concat, "-i", logo_png, "-i", wav], "2:a"
+    else:  # no corner logo: the studio is branded at the end only
+        fc = f"{base_in}ass={ass}:fontsdir={fonts}[v]"
+        ins, amap = ["-i", concat, "-i", wav], "1:a"
+    run(["ffmpeg", "-v", "error", "-y", *ins, "-filter_complex", fc,
+         "-map", "[v]", "-map", amap, "-c:v", "libx264", "-preset", getattr(E, "FINAL_PRESET", "slow"), "-crf", str(getattr(E, "FINAL_CRF", 17)), "-profile:v", "high",
          "-pix_fmt", "yuv420p", "-r", str(E.FPS), "-g", str(E.FPS * 2),
          "-color_primaries", "bt709", "-color_trc", "bt709", "-colorspace", "bt709",
          "-c:a", "aac", "-b:a", "320k", "-ar", str(SR), "-movflags", "+faststart", "-shortest", out_path])
