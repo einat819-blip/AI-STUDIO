@@ -144,4 +144,27 @@ def eshkol_marker(fr, ov, t, cache):
     return comp(fr, brgb, ba, int(cx - ba.shape[1] / 2), int(cy - ba.shape[0] / 2 + 10 * (1 - kk)), kk)
 
 
-V8.OVERLAYS.update({"official_wipe": official_wipe, "ceo_title": ceo_title, "eshkol_marker": eshkol_marker})
+# ------------------------------------------------------------------ light fall-off ("gobo")
+def shade(fr, ov, t, cache):
+    """A soft warm-dark light fall-off over a region (an ellipse), fading out between t_fade0 and t_fade1.
+    Used on the VIP shot to dim the background sign (a truck mark and clipped lettering) until the card covers it."""
+    k = ov.get("strength", 0.7)
+    if "t_fade0" in ov:
+        k *= 1.0 - ease((t - ov["t_fade0"]) / max(ov["t_fade1"] - ov["t_fade0"], 1e-3), "inout")
+    if k <= 0.003:
+        return fr
+    if "m" not in cache:
+        cx, cy = ov["center"]
+        rx, ry = ov["radii"]
+        yg, xg = np.mgrid[0:H_, 0:W_].astype(np.float32)
+        d = np.sqrt(((xg - cx) / rx) ** 2 + ((yg - cy) / ry) ** 2)
+        m = np.clip(1.0 - d, 0, 1)
+        cache["m"] = (m * m * (3 - 2 * m))[..., None]               # smoothstep falloff
+    m = cache["m"] * k
+    tint = np.array(ov.get("tint", (26, 12, 6)), np.float32)
+    out = fr.astype(np.float32) * (1 - m) + tint * m
+    return np.clip(out, 0, 255).astype(np.uint8)
+
+
+V8.OVERLAYS.update({"official_wipe": official_wipe, "ceo_title": ceo_title, "eshkol_marker": eshkol_marker,
+                    "shade": shade})
