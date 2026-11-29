@@ -55,7 +55,7 @@
       "src": "source/clips/S04_vip_card.mp4",
       "tin": 4.4,
       "tout": 5.3333,
-      "zoom": 1.55
+      "zoom": 1.38
     },
     {
       "id": "pitch",
@@ -161,17 +161,17 @@
       "shot": 15,
       "kind": "clip",
       "start": 29.633,
-      "dur": 2.5,
+      "dur": 2.7,
       "src": "source/clips/S11_package_world_journey.mp4",
       "tin": 4.62,
-      "tout": 7.12,
+      "tout": 7.32,
       "zoom": 1.22
     },
     {
       "id": "ctrl",
       "shot": 16,
       "kind": "clip",
-      "start": 32.133,
+      "start": 32.333,
       "dur": 2.233,
       "src": "source/clips/S14_control_room.mp4",
       "tin": 3.23,
@@ -182,19 +182,19 @@
       "id": "ceo",
       "shot": 17,
       "kind": "clip",
-      "start": 34.367,
-      "dur": 4.0,
+      "start": 34.567,
+      "dur": 3.833,
       "src": "source/clips/S15_ceo_office.mp4",
       "tin": 2.0,
-      "tout": 6.0,
+      "tout": 5.8333,
       "zoom": 1.0
     },
     {
       "id": "end",
       "shot": 18,
       "kind": "endslate_v8",
-      "start": 38.367,
-      "dur": 6.533,
+      "start": 38.4,
+      "dur": 6.5,
       "src": null,
       "tin": null,
       "tout": null,
@@ -335,26 +335,26 @@
       "shown": true
     },
     {
-      "start": 31.13,
-      "end": 32.59,
+      "start": 31.33,
+      "end": 32.79,
       "text": "אבל מכאן לאשכול?",
       "shown": false
     },
     {
-      "start": 33.01,
-      "end": 33.81,
+      "start": 33.21,
+      "end": 34.01,
       "text": "בואו לא נגזים.",
       "shown": false
     },
     {
-      "start": 38.71,
-      "end": 40.68,
+      "start": 38.76,
+      "end": 40.73,
       "text": "משלוחים לכל חלקי הארץ!",
       "shown": false
     },
     {
-      "start": 41.13,
-      "end": 42.54,
+      "start": 41.18,
+      "end": 42.59,
       "text": "הפריפריה נמכרת בנפרד.",
       "shown": false
     }

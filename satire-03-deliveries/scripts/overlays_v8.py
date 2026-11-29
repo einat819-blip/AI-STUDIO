@@ -229,7 +229,8 @@ def _slate_assets(E, C):
     # line 2: yellow brush with navy text
     tmp = ImageDraw.Draw(Image.new("RGBA", (10, 10)))
     tw = text_width(tmp, C["title2"], f_sub)
-    brush = blank_brush().resize((tw + 170, int((tw + 170) * 155 / 992 * 1.15)), Image.LANCZOS)
+    bw = min(tw + 150, 1000)
+    brush = blank_brush().resize((bw, int(bw * 155 / 992 * 1.15)), Image.LANCZOS)
     d2 = ImageDraw.Draw(brush)
     d2.text((brush.width // 2 + 6, brush.height // 2 + 2), C["title2"], font=f_sub, fill=NAVY + (255,), anchor="mm",
             direction="rtl", language="he")
@@ -275,10 +276,10 @@ def render_endslate_v8(E, seg, out, intermediate_q):
         td = t - C["disclaimer_t"]
         if td > 0:
             kl = ease(td / 0.22)
-            lw2 = int(560 * kl)
+            lw2 = int(620 * kl)
             y_line = C["disclaimer_y"] - 52
             if lw2 > 0:
-                f[y_line:y_line + 3, W // 2 + 280 - lw2:W // 2 + 280] = 0.35 * f[y_line:y_line + 3, W // 2 + 280 - lw2:W // 2 + 280] + 0.65 * 255
+                f[y_line:y_line + 3, W // 2 + 310 - lw2:W // 2 + 310] = 0.35 * f[y_line:y_line + 3, W // 2 + 310 - lw2:W // 2 + 310] + 0.65 * 255
             k3 = ease((td - 0.08) / 0.25, "out")
             f = comp(f, r3, a3, 0, int(C["disclaimer_y"] - r3.shape[0] / 2 + 26 * (1 - k3)), k3)
         z = 1 + 0.03 * min(t, C["logo_t"]) / max(C["logo_t"], 1e-3)
@@ -292,7 +293,7 @@ def render_endslate_v8(E, seg, out, intermediate_q):
             g = dark.copy()
             kl2 = ease(tl / 0.45, "out")
             g = g * (1 - 0.16 * lg * kl2) + gold * (0.16 * lg * kl2)
-            s = 0.94 + 0.06 * kl2
+            s = 0.94 + 0.06 * kl2 + 0.025 * max(0.0, tl - 0.45) / 1.5   # keeps breathing after it lands
             lr = cv2.resize(rl, None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)
             la = cv2.resize(al[..., 0], None, fx=s, fy=s, interpolation=cv2.INTER_CUBIC)[..., None]
             # gold shimmer across the letters

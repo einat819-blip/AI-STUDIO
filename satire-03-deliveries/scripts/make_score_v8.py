@@ -109,34 +109,36 @@ def anthem():
     return soft_clip(normalize(mix, -2.0) * 1.15, 1.25)
 
 
-def epic():
-    """2 bars of build on the theme, then the hit at HIT (= 2 bars)."""
-    hit = 2 * BAR
+def epic(hit_sec=None):
+    """Build on the theme, then the hit at hit_sec (default 2 bars; tempo scales to fit)."""
+    sc = (hit_sec or 2 * BAR) / (2 * BAR)
+    BAR_s, BEAT_s, E8_s = BAR * sc, BEAT * sc, E8 * sc
+    hit = 2 * BAR_s
     total = hit + 4.0
     low, hi, brs, perc, ch = (silence(total) for _ in range(5))
     build = [("D", "maj"), ("B", "min"), ("G", "maj"), ("A", "maj")]  # 2 chords per bar
     for k, (root, q) in enumerate(build):
-        t0 = k * BAR / 2
+        t0 = k * BAR_s / 2
         rm = nm(root + "2")
         if rm > nm("E2"):
             rm -= 12
         for j in range(4):
-            low = place(low, pan(M.spiccato(midi(rm + 12), E8 * 0.9), -0.3), t0 + j * E8, 0.45 + 0.1 * k)
-        hi = place(hi, M.sum_strings([m + 12 for m in M.chord_tones(root, q, 3)], BAR / 2 + 0.3), t0, 0.25 + 0.1 * k)
+            low = place(low, pan(M.spiccato(midi(rm + 12), E8_s * 0.9), -0.3), t0 + j * E8_s, 0.45 + 0.1 * k)
+        hi = place(hi, M.sum_strings([m + 12 for m in M.chord_tones(root, q, 3)], BAR_s / 2 + 0.3), t0, 0.25 + 0.1 * k)
         perc = place(perc, hp(M.taiko(), 40, order=2), t0, 0.4 + 0.12 * k)
-        perc = place(perc, hp(M.taiko(), 40, order=2), t0 + BEAT, 0.3 + 0.1 * k)
+        perc = place(perc, hp(M.taiko(), 40, order=2), t0 + BEAT_s, 0.3 + 0.1 * k)
         if k >= 1:
-            ch = place(ch, M.choir([midi(m) for m in M.chord_tones(root, q, 4)], BAR / 2 + 0.4), t0, 0.3 + 0.12 * k)
+            ch = place(ch, M.choir([midi(m) for m in M.chord_tones(root, q, 4)], BAR_s / 2 + 0.4), t0, 0.3 + 0.12 * k)
     # the theme on horns, climbing: bar 0 motif then the bar 7 rise
     for name, st, ln in [("F#4", 0, 1), ("A4", 1, 1), ("D5", 2, 2), ("A4", 4, 1), ("B4", 5, 1), ("C#5", 6, 2),
                          ("C#5", 8, 2), ("E5", 10, 2), ("A5", 12, 4)]:
-        brs = place(brs, pan(M.brass(midi(nm(name)), ln * E8 * 0.97, bright=2400, attack=0.04), 0.1), st * E8,
+        brs = place(brs, pan(M.brass(midi(nm(name)), ln * E8_s * 0.97, bright=2400, attack=0.04), 0.1), st * E8_s,
                     0.45 + 0.03 * st)
     for k in range(16):  # timpani roll into the hit
-        perc = place(perc, M.timpani(midi(nm("A2")), dur=0.5), hit - BEAT + k * BEAT / 16, 0.1 + 0.04 * k)
-    n = int(BEAT * SR)
+        perc = place(perc, M.timpani(midi(nm("A2")), dur=0.5), hit - BEAT_s + k * BEAT_s / 16, 0.1 + 0.04 * k)
+    n = int(BEAT_s * SR)
     sw = hp(rng.standard_normal(n), 3000) * np.linspace(0, 1, n) ** 3
-    perc = place(perc, pan(sw, 0.0), hit - BEAT, 0.35)
+    perc = place(perc, pan(sw, 0.0), hit - BEAT_s, 0.35)
     # THE HIT: D major everywhere
     for m in [nm("D3"), nm("F#3"), nm("A3"), nm("D4"), nm("F#4"), nm("A4"), nm("D5")]:
         brs = place(brs, M.brass(midi(m), 3.0, bright=3000, attack=0.02), hit, 0.2)
@@ -199,7 +201,7 @@ if __name__ == "__main__":
     write(os.path.join(OUT, "theme_fanfare_d.wav"), x, peak_db=-1.0)
     x = anthem()
     write(os.path.join(OUT, "theme_anthem.wav"), fade(x, 0.0, 1.0), peak_db=-1.0)
-    x, meta["epic_hit"] = epic()
+    x, meta["epic_hit"] = epic(4.40)   # V8: from the cut into the journey to the end of "לישראל!"
     write(os.path.join(OUT, "theme_epic.wav"), fade(x, 0.0, 1.0), peak_db=-1.0)
     x, meta["finale_hit"] = finale()
     write(os.path.join(OUT, "theme_finale.wav"), fade(x, 0.0, 0.8), peak_db=-1.0)

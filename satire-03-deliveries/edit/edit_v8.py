@@ -39,7 +39,7 @@ FINAL_PRESET = "veryslow"
 LOSSLESS_INTERMEDIATES = True
 TP_CEILING = -2.5
 TIGHT_VO = True
-GRAPHICS_REV = 1
+GRAPHICS_REV = 3
 # one finishing grade over the whole film (before logo and captions)
 FINISH_VF = "eq=contrast=1.03:saturation=1.04,vignette=angle=0.5"
 
@@ -97,18 +97,18 @@ cutPlane = V[20] + word_at(20, 2)
 say(21, Eo[20] + 0.13)                         # "חצתה אוקיינוסים והגיעה לישראל!"
 cutShip = V[21] - 0.03
 cutGlobe = V[21] + word_at(21, 2) - 0.03
-tHit = V[21] + word_at(21, 3)                  # "לישראל" = the hit, the freeze
-say(22, Eo[21] + 0.30)                         # silence: "אבל מכאן לאשכול?"
+tHit = Eo[21] - 0.05                           # end of "לישראל!" = the hit, the freeze
+say(22, tHit + 0.55)                           # the hit rings, dead stop, silence: "אבל מכאן לאשכול?"
 cutCtrl = V[22] + word_at(22, 2) - 0.02        # cut on "לאשכול"
 say(23, Eo[22] + 0.42)                         # "בואו לא נגזים."
 tError = Eo[23] + 0.10
 cutCEO = Eo[23] + 0.55
 tCeo1, tCeo2 = cutCEO + 0.30, cutCEO + 1.85
-cutEnd = cutCEO + 4.00
+cutEnd = cutCEO + 3.85
 say(24, cutEnd + 0.35)                         # slogan on the end slate
 say(25, Eo[24] + 0.45)                         # disclaimer, in silence
 tLogo = Eo[25] + 0.35
-TOTAL = round(tLogo + 2.00, 3)
+TOTAL = round(tLogo + 1.95, 3)
 
 C = "source/clips/"
 GOLD_ACC = [dict(h=(8, 40), s_min=90, v_min=110)]
@@ -132,7 +132,7 @@ _PLAN = [
                          patches=[dict(kind="soften", y0=880, feather=60, sigma=16, dark=0.45)],
                          overlays=[dict(kind="sheen", t0=round(cutVIP + 0.5, 3), t1=round(cutVIP + 1.4, 3),
                                         gain=0.16, width=70, y0=150, y1=1300)])),
-    ("ribbon", cutRibbon, dict(src=C + "S04_vip_card.mp4", tin=4.40, zoom=1.55, zoom_to=1.60, cx=0.43, cy=0.43,
+    ("ribbon", cutRibbon, dict(src=C + "S04_vip_card.mp4", tin=4.40, zoom=1.38, zoom_to=1.43, cx=0.505, cy=0.455,
                                ease="out", grade=G_VIP, patches=[SOFT_PANEL])),
     ("pitch", cutPitch, dict(src=C + "S05a_agent_thumbs_up.mp4", tin=1.35, zoom=1.0, zoom_to=1.06,
                              ease="linear")),
@@ -164,7 +164,7 @@ _PLAN = [
     ("ctrl", cutCtrl, dict(src=C + "S14_control_room.mp4", tin=3.23, zoom=1.10, zoom_to=1.22, cx=0.58, cy=0.40,
                            cx_to=0.62, cy_to=0.36, ease="linear", grade=G_CTRL, hide_logo=True)),
     ("ceo", cutCEO, dict(src=C + "S15_ceo_office.mp4", tin=2.00, grade=G_CEO, hide_logo=True,
-                         keys=[(0.0, 1.42, 0.42, 0.34), (1.0, 1.42, 0.395, 0.34), (2.0, 1.42, 0.358, 0.34),
+                         keys=[(0.0, 1.42, 0.395, 0.34), (1.0, 1.42, 0.38, 0.34), (2.0, 1.42, 0.358, 0.34),
                                (2.5, 1.44, 0.448, 0.34), (3.0, 1.47, 0.468, 0.34), (4.0, 1.52, 0.455, 0.34)],
                          overlays=[dict(kind="ceo_plate", line1="אנחנו מגיעים לכל מקום בארץ.",
                                         line2a="פשוט הגדרנו מחדש את המילה", line2b="כל.",
@@ -240,7 +240,7 @@ SFX = [
 ]
 
 DUCK_EXTRA = []
-DUCK_OVERRIDES = [(*at(cutChina), round(tHit - cutChina, 3), 9.0), (*at(cutHero), round(cutFlag - cutHero, 3), 11.0)]
+DUCK_OVERRIDES = [(*at(cutChina), round(V[22] - cutChina, 3), 9.0), (*at(cutHero), round(cutFlag - cutHero, 3), 11.0)]
 
 CAPTIONS = dict(
     font="Heebo Black", size=84, punch_size=84, big_size=124,
@@ -250,9 +250,9 @@ CAPTIONS = dict(
     colors={"white": "&H00FFFFFF&", "yellow": "&H0028C4FF&", "red": "&H0028C4FF&", "orange": "&H0028C4FF&"},
 )
 
-ENDSLATE_V8 = dict(title1="משלוחים", title2="לכל חלקי הארץ!", title_size=150, brush_text_size=104,
-                   title_y=760, brush_y=930, disclaimer="הפריפריה נמכרת בנפרד.", disclaimer_size=62,
-                   disclaimer_y=1110, disclaimer_t=round(V[25] - cutEnd, 3), logo_t=round(tLogo - cutEnd, 3),
+ENDSLATE_V8 = dict(title1="משלוחים", title2="לכל חלקי הארץ!", title_size=196, brush_text_size=118,
+                   title_y=700, brush_y=905, disclaimer="הפריפריה נמכרת בנפרד.", disclaimer_size=74,
+                   disclaimer_y=1115, disclaimer_t=round(V[25] - cutEnd, 3), logo_t=round(tLogo - cutEnd, 3),
                    logo_width=640, logo_y=840, tagline_file="v5_tagline.png", tagline_y=1078)
 
 LOGO = dict(width=200, x=800, y=132, opacity=0.92)
