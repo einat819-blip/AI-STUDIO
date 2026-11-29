@@ -142,6 +142,86 @@ def render_hook_v11(E, seg, out, intermediate_q):
         enc.wait()
 
 
+def render_hook_v12(E, seg, out, intermediate_q):
+    """V12 opening: understood inside two seconds. Sentence 1 ("אשכול נמצאת בישראל.") is on the screen from the
+    first frame, big, as one block. Sentence 2 ("רק אל תספרו / לחברות המשלוחים.") lands as one block 0.85 s
+    later, the punch line with a two-frame colour split. No logo, no word-by-word reveal."""
+    C = E.HOOK_V12
+    n = seg["frames"]
+    fps = E.FPS
+    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
+    bg = _company_bg() * C.get("bg_gain", 0.55)
+    bg += np.exp(-(np.hypot((xx - 880) / 520, (yy - 900) / 700) ** 2) * 1.6)[..., None] * np.array([120, 60, 14], np.float32) * 0.22
+    grain = np.random.default_rng(11).normal(0, 1.8, (H, W, 1)).astype(np.float32)
+    parts = _particles(46, 21)
+
+    L_k = _text_layer("אשכול", _font("Heebo-Black.ttf", C["size_key"]), gradient=ORANGE_GRAD, glow=0.40)
+    L_r = _text_layer("נמצאת בישראל.", _font("Heebo-Black.ttf", C["size_rest"]), color=(255, 255, 255))
+    L_w = _text_layer("רק אל תספרו", _font("Heebo-Bold.ttf", C["size_whisper"]), color=(176, 198, 244), shadow=0.4)
+    L_p = _text_layer("לחברות המשלוחים.", _font("Heebo-Black.ttf", C["size_punch"]), gradient=ORANGE_GRAD, glow=0.30)
+
+    prev = getattr(E, "PREVIEW", None)
+    enc = None if prev else subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}",
+         "-r", str(fps), "-i", "-", "-vf", "format=yuv420p", "-c:v", "libx264", "-preset", "fast",
+         *intermediate_q, out], stdin=subprocess.PIPE)
+    dur = n / fps
+    ta, tb = C["t_a"], C["t_b"]
+    for i in range(n):
+        if prev is not None and i not in prev:
+            continue
+        t = i / fps
+        f = bg * (0.94 + 0.06 * np.sin(0.8 * t))
+        f = f + _particle_layer(parts, t, (200, 215, 255), 0.45)
+
+        # sentence 1: one block, slams in (already at 80 percent on frame 0), a short shake and flash
+        a, s = _pop(L_k, t, ta, 0.13, 1.5)
+        dt = t - ta
+        shake = (np.sin(dt * 90) * 11 * np.exp(-dt * 11)) if dt > 0 else 0.0
+        f = _place(f, L_k, 540, C["y_key"], a, s, dx=shake, dy=-shake * 0.6)
+        a2, s2 = _pop(L_r, t, ta + 0.04, 0.14, 1.25)
+        f = _place(f, L_r, 540, C["y_rest"], a2, s2, dx=shake * 0.7, dy=-shake * 0.4)
+        if 0 < dt < 0.12:
+            f = f + (1 - dt / 0.12) * 26.0
+        ku = ease((t - ta - 0.10) / 0.30)
+        if ku > 0:
+            f = _swoosh_draw(f, 540, C["y_key"] + C["size_key"] * 0.52, int(C["size_key"] * 2.45), ku)
+
+        # sentence 2: a thin rule, the whisper, then the punch (colour split for two frames)
+        kr = ease((t - tb) / 0.25)
+        if kr > 0:
+            half = int(190 * kr)
+            yr = C["y_rule"]
+            f[yr:yr + 3, 540 - half:540 + half] = f[yr:yr + 3, 540 - half:540 + half] * 0.4 + np.array(ORANGE, np.float32) * 0.6
+        kw = ease((t - tb) / 0.20, "out")
+        if kw > 0:
+            f = _place(f, L_w, 540, C["y_whisper"], kw * 0.95, 1.0, dy=14 * (1 - kw))
+        tp = tb + C["gap_punch"]
+        kp = ease((t - tp) / 0.16, "out")
+        if kp > 0:
+            dtp = t - tp
+            if 0 <= dtp < 0.07:
+                r = L_p[0].copy(); r[..., 1:] *= 0.15
+                b = L_p[0].copy(); b[..., :2] *= 0.15
+                for gh, dx_ in ((r, -9), (b, 9)):
+                    f = comp(f, gh, L_p[1], int(540 - gh.shape[1] / 2 + dx_), int(C["y_punch"] - gh.shape[0] / 2), 0.6)
+            f = _place(f, L_p, 540, C["y_punch"], kp, 1.0 + 0.14 * (1 - kp))
+
+        f = f + grain
+        z = 1.0 + 0.04 * (t / max(dur, 1e-3))
+        M = cv2.getRotationMatrix2D((W / 2, 900), 0, z)
+        f = cv2.warpAffine(np.ascontiguousarray(f, dtype=np.float32), M, (W, H), flags=cv2.INTER_CUBIC,
+                           borderMode=cv2.BORDER_REFLECT)
+        frame = np.clip(f, 0, 255).astype(np.uint8)
+        if prev is not None:
+            cv2.imwrite(prev[i], cv2.cvtColor(frame, cv2.COLOR_RGB2BGR))
+            continue
+        enc.stdin.write(frame.tobytes())
+    if enc is not None:
+        enc.stdin.close()
+        enc.wait()
+
+
 # ------------------------------------------------------------------ the solution counter
 def sol_chip(fr, ov, t, cache):
     """ov: text, t_in, t_out, scale (1 = base), hot (False navy / True orange), y, cx"""

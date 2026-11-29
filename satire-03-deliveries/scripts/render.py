@@ -1168,8 +1168,9 @@ def main():
                               getattr(E, "ENDCARD_V4", None), getattr(E, "ENDCARD_REVEAL", None),
                               getattr(E, "ENDCARD_V7", None), getattr(E, "ENDSLATE_V8", None),
                               # slate / hook settings only matter to their own segments (a tweak must not re-render the clips)
-                              getattr(E, "ENDSLATE_V9", None) if sg["kind"] in ("endslate_v9", "endcard_v7") or not getattr(E, "HOOK_V11", None) else None,
+                              getattr(E, "ENDSLATE_V9", None) if sg["kind"] in ("endslate_v9", "endcard_v7") or not (getattr(E, "HOOK_V11", None) or getattr(E, "HOOK_V12", None)) else None,
                               getattr(E, "HOOK_V11", None) if sg["kind"] == "hook_v11" else None,
+                              getattr(E, "HOOK_V12", None) if sg["kind"] == "hook_v12" else None,
                               getattr(E, "GRAPHICS_REV", 0)], default=str)
         key = hashlib.sha1(recipe.encode()).hexdigest()
         keyf = out + ".key"
@@ -1188,6 +1189,10 @@ def main():
             render_endcard_v4(E, sg, out)
         elif sg["kind"] == "endcard_v7":
             render_endcard_v7(E, sg, out)
+        elif sg["kind"] == "hook_v12":
+            sys.path.insert(0, os.path.dirname(__file__))
+            from overlays_v11 import render_hook_v12
+            render_hook_v12(E, sg, out, INTERMEDIATE_Q(E))
         elif sg["kind"] == "hook_v11":
             sys.path.insert(0, os.path.dirname(__file__))
             from overlays_v11 import render_hook_v11
