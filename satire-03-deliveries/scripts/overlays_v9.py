@@ -365,7 +365,8 @@ def render_endslate_v9(E, seg, out, intermediate_q):
                     band = np.exp(-((xs - lr.shape[1] * (1.25 - 1.5 * ksh)) / 46) ** 2)[..., None] * 0.7
                     lr = lr * (1 - band) + 255 * band
                 g = comp(g, lr, lal, (W - lr.shape[1]) // 2, C["studio_logo_y"] - lr.shape[0] // 2, lk)
-            for (rgb, a, (w, h, pad)), delay, ycen in ((tg1, 0.95, C["tag_y"]), (tg2, 1.20, C["tag_y"] + C["tag_gap"])):
+            td = C.get("tag_delay", (0.95, 1.20))
+            for (rgb, a, (w, h, pad)), delay, ycen in ((tg1, td[0], C["tag_y"]), (tg2, td[1], C["tag_y"] + C["tag_gap"])):
                 k = ease((ts - delay) / 0.40, "out")
                 if k > 0:
                     g = comp(g, rgb, a, int(540 - rgb.shape[1] / 2), int(ycen - rgb.shape[0] / 2 + 22 * (1 - k)), k)

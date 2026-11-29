@@ -315,10 +315,22 @@ def render_clip_py(E, seg, out):
     ov_cache = {}
     last = None
     smax = 0
+    pp_k = int(round(seg.get("tail_pingpong", 0) * E.FPS))      # when the footage runs out: bounce over its last seconds
+    hist, eof, eof_k = [], False, 0                             # (instead of freezing the last frame)
     for i in range(n):
-        buf = dec.stdout.read(sw * sh * 3)
+        buf = b"" if eof else dec.stdout.read(sw * sh * 3)
         if len(buf) == sw * sh * 3:
             last = np.frombuffer(buf, np.uint8).reshape(sh, sw, 3)
+            if pp_k:
+                hist.append(last)
+                if len(hist) > pp_k:
+                    hist.pop(0)
+        elif pp_k and hist and len(hist) >= 2:
+            eof = True
+            Lh = len(hist)
+            p_ = eof_k % (2 * (Lh - 1))
+            last = hist[(Lh - 2 - p_) if p_ <= Lh - 2 else (p_ - (Lh - 2))]
+            eof_k += 1
         img = last
         if pad_b:
             img = cv2.copyMakeBorder(np.ascontiguousarray(img), 0, pad_b, 0, 0, cv2.BORDER_REPLICATE)
@@ -770,6 +782,64 @@ def estimate_words(text, start):
     return times, t
 
 
+def _caption_block_events(E, lines, blocks, cfg, cols, total):
+    """V13 captions. A block is one or more consecutive narration lines stacked in one caption: the newest line is
+    bright, the earlier ones dimmed, so the viewer reads at their own pace while the narrator goes on. Words still
+    appear on the narrator's word onsets (never before). The block stays on the screen for `dwell` seconds counted
+    from the moment its last word is FULLY visible (onset + the fade-in), or until `end` when given."""
+    fade_s = (cfg.get("fade_in", 80) if cfg else 80) / 1000.0
+    dim = (cfg or {}).get("stack_dim", "&H70&")
+    big_sz, base_sz = (cfg or {}).get("big_size", 146), (cfg or {}).get("size", 100)
+    big_b, base_b = (cfg or {}).get("outline", 5) + 2, (cfg or {}).get("outline", 5)
+    events = []
+    for blk in blocks:
+        L = [lines[i] for i in blk["lines"]]
+        toks = [[t for t in tokenize(l["text"])] for l in L]
+        nwords = [sum(1 for t in tk if t not in ("\\N", "\\P")) for tk in toks]
+        steps = []
+        for j, l in enumerate(L):
+            for st in range(nwords[j]):
+                steps.append((l["words"][st][1], j, st))
+        steps.sort()
+        last_on = L[-1]["words"][-1][1]
+        end = blk.get("end") or (last_on + fade_s + blk["dwell"])
+        end = min(end, total)
+        for k, (s0, j, st) in enumerate(steps):
+            e0 = steps[k + 1][0] if k + 1 < len(steps) else end
+            if e0 - s0 < 0.01:
+                continue
+            rows = []
+            for jj, l in enumerate(L):
+                big = l["opt"].get("big")
+                parts, wi = [], 0
+                for tok in toks[jj]:
+                    if tok == "\\P":
+                        continue
+                    if tok == "\\N":
+                        parts.append("\\N")
+                        continue
+                    colour = cols.get(l["hl"].get(tok, "white"), cols["white"])
+                    if jj < j:
+                        tag = "{\\alpha%s}" % dim
+                    elif jj > j or wi > st:
+                        tag = "{\\alpha&HFF&}"
+                    elif wi == st and fade_s > 0:
+                        tag = "{\\alpha&HFF&\\t(0,%d,\\alpha&H00&)}" % int(fade_s * 1000)
+                    else:
+                        tag = "{\\alpha&H00&}"
+                    parts.append(f"{tag}{{\\c{colour}}}{tok}")
+                    wi += 1
+                row = " ".join(parts).replace(" \\N ", "\\N")
+                if big:
+                    row = "{\\fs%d\\bord%d}" % (big_sz, big_b) + row + "{\\fs%d\\bord%d}" % (base_sz, base_b)
+                rows.append(row)
+            txt = "\\N".join(rows)
+            if cfg and cfg.get("blur"):
+                txt = "{\\blur%.1f}" % cfg["blur"] + txt
+            events.append((s0, e0, "Cap", txt, 0))
+    return events
+
+
 def build_captions(E, by_id, total, words_override=None):
     lines = []
     for i, (seg, off, text, hl, opt) in enumerate(E.VO):
@@ -788,6 +858,9 @@ def build_captions(E, by_id, total, words_override=None):
     events = []
     cfg = getattr(E, "CAPTIONS", None)
     cols = cfg["colors"] if cfg else COL
+    blocks = getattr(E, "CAPTION_BLOCKS", None)
+    if blocks:
+        return _caption_block_events(E, lines, blocks, cfg, cols, total), lines
     shown = [l for l in lines if l["opt"].get("caption", True) and not l["opt"].get("drop")]
     cuts = sorted(sg["start"] for sg in by_id.values())
     for k, ln in enumerate(shown):
