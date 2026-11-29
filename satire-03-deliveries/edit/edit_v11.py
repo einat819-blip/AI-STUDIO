@@ -328,7 +328,7 @@ SFX = [
     (*at(V[9]), "room_office", 0, 0.0, round(cutHero - V[9], 3)),
     (*at(cutHero - 0.20), "applause", -19, 0.0, round(cutPick - cutHero + 0.10, 3), dict(duck=True, fin=0.25, fout=0.15)),   # ends with the scene: line 14 starts clean
     (*at(V[12] + word_at(12, 1) - 0.13), "cash_register", -19, 0.0, 0.7),
-    (*at(cutPick), CLIP7, -15, 1.55, round(cutFlag - cutPick, 3), dict(duck=True, gate_db=-26)),
+    (*at(cutPick), CLIP7, -18, 1.55, round(cutFlag - cutPick, 3), dict(duck=True, gate_db=-26)),
     (*at(cutPick - 0.25), "room_rural", -6, 0.0, round(cutFlag - cutPick + 0.25, 3), dict(fin=0.25)),
     (*at(cutFlag - 0.20), "room_rural", -2, 0.0, round(cutMap - cutFlag + 0.20, 3), dict(fin=0.20)),
     (*at(V[20]), "room_office", -2, 0.0, round(cutChina - V[20], 3)),
