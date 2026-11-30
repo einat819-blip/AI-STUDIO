@@ -966,7 +966,7 @@ Format: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text
             rows.append(f"Dialogue: 0,{ass_time(s)},{ass_time(e)},SlateDesc,,0,0,0,,{{\\pos(540,840)}}{desc}")
     if draft and E.DRAFT_LABEL:
         total = segs[-1]["start"] + segs[-1]["dur"]
-        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8", "endslate_v9")), total)
+        t_draft_end = next((sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8", "endslate_v9", "endslate_v9_sq")), total)
         rows.append(f"Dialogue: 2,{ass_time(0)},{ass_time(t_draft_end)},Draft,,0,0,0,,{{\\an7\\pos(44,140)}}{E.DRAFT_LABEL}")
     with open(path, "w", encoding="utf-8") as f:
         f.write(hdr + "\n".join(rows) + "\n")
@@ -1243,9 +1243,9 @@ def main():
                               getattr(E, "ENDCARD_V4", None), getattr(E, "ENDCARD_REVEAL", None),
                               getattr(E, "ENDCARD_V7", None), getattr(E, "ENDSLATE_V8", None),
                               # slate / hook settings only matter to their own segments (a tweak must not re-render the clips)
-                              getattr(E, "ENDSLATE_V9", None) if sg["kind"] in ("endslate_v9", "endcard_v7") or not (getattr(E, "HOOK_V11", None) or getattr(E, "HOOK_V12", None)) else None,
+                              getattr(E, "ENDSLATE_V9", None) if sg["kind"] in ("endslate_v9", "endslate_v9_sq", "endcard_v7") or not (getattr(E, "HOOK_V11", None) or getattr(E, "HOOK_V12", None)) else None,
                               getattr(E, "HOOK_V11", None) if sg["kind"] == "hook_v11" else None,
-                              getattr(E, "HOOK_V12", None) if sg["kind"] == "hook_v12" else None,
+                              getattr(E, "HOOK_V12", None) if sg["kind"] in ("hook_v12", "hook_v12_sq") else None,
                               getattr(E, "GRAPHICS_REV", 0)], default=str)
         key = hashlib.sha1(recipe.encode()).hexdigest()
         keyf = out + ".key"
@@ -1264,6 +1264,19 @@ def main():
             render_endcard_v4(E, sg, out)
         elif sg["kind"] == "endcard_v7":
             render_endcard_v7(E, sg, out)
+        elif sg["kind"] in ("hook_v12_sq", "endslate_v9_sq"):
+            # the 9:16 card is rendered as designed, then a 1080x1080 window is cut out of it (crop_y = its top row)
+            sys.path.insert(0, os.path.dirname(__file__))
+            tmp = out + ".tall.mp4"
+            if sg["kind"] == "hook_v12_sq":
+                from overlays_v11 import render_hook_v12
+                render_hook_v12(E, sg, tmp, INTERMEDIATE_Q(E))
+            else:
+                from overlays_v9 import render_endslate_v9
+                render_endslate_v9(E, sg, tmp, INTERMEDIATE_Q(E))
+            run(["ffmpeg", "-v", "error", "-y", "-i", tmp, "-vf", f"crop=1080:1080:0:{sg['crop_y']},format=yuv420p",
+                 "-c:v", "libx264", "-preset", "fast", *INTERMEDIATE_Q(E), out])
+            os.remove(tmp)
         elif sg["kind"] == "hook_v12":
             sys.path.insert(0, os.path.dirname(__file__))
             from overlays_v11 import render_hook_v12
@@ -1314,7 +1327,7 @@ def main():
     logo_png = os.path.join(BUILD, "logo_small.png")
     has_logo = bool(getattr(E, "LOGO", None))
     pad = make_logo_png(E, logo_png) if has_logo else 0
-    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8", "endslate_v9"))
+    t_end = next(sg["start"] for sg in segs if sg["kind"] in ("endcard", "endcard_v4", "endcard_v7", "endslate_v8", "endslate_v9", "endslate_v9_sq"))
 
     spans = [(l['start'] - 0.05, l['end'] + 0.1) for l in lines if not l['opt'].get('drop')]
     spans += [(at(by_id, sg, off), at(by_id, sg, off) + d) for sg, off, d in getattr(E, 'DUCK_EXTRA', [])]

@@ -128,7 +128,7 @@ def eshkol_marker(fr, ov, t, cache):
     kk = ease((t - ov["t_on"]) / 0.30, "out")
     x, y = pos
     R = ov.get("radius_src", 44) * s
-    layer = np.zeros((H_, W_, 4), np.uint8)
+    layer = np.zeros((fr.shape[0], fr.shape[1], 4), np.uint8)
     im = Image.fromarray(layer, "RGBA")
     d = ImageDraw.Draw(im)
     ph = (t - ov["t_on"]) / 0.9
@@ -156,7 +156,7 @@ def eshkol_marker(fr, ov, t, cache):
     brgb, ba, pad, w, h = cache["chip"]
     ox, oy = ov["label_off"]
     cx, cy = x + ox * s, y + oy * s
-    ld = np.zeros((H_, W_, 4), np.uint8)
+    ld = np.zeros((fr.shape[0], fr.shape[1], 4), np.uint8)
     li = Image.fromarray(ld, "RGBA")
     if cy < y:   # label above the ring: the leader runs from the ring's top to the chip's bottom edge
         p0, p1 = (x, y - R * 1.12), (cx, cy + h / 2)
@@ -184,7 +184,8 @@ def shade(fr, ov, t, cache):
     if mk not in cache:
         cx, cy = ov["center"]
         rx, ry = ov["radii"]
-        yg, xg = np.mgrid[0:H_, 0:W_].astype(np.float32)
+        Hh_, Ww_ = fr.shape[:2]
+        yg, xg = np.mgrid[0:Hh_, 0:Ww_].astype(np.float32)
         d = np.sqrt(((xg - cx) / rx) ** 2 + ((yg - cy) / ry) ** 2)
         m = np.clip((1.0 - d) * ov.get("core", 1.0), 0, 1)           # core > 1: a flat plateau, then the fall-off
         cache[mk] = (m * m * (3 - 2 * m))[..., None]
