@@ -36,8 +36,8 @@ SQ = {
                       (round(m.cutRibbon - m.cutVIP + 0.50, 3), 1.39, 0.505, 0.322),
                       (round(m.cutPitch - m.cutVIP, 3), 1.40, 0.505, 0.308)]),
     "pitch": dict(keys=[(0.0, 1.02, 0.50, 0.37), (round(V[11] - m.cutPitch - 0.6, 3), 1.04, 0.50, 0.365),
-                        (round(Eo[11] - m.cutPitch, 3), 1.18, 0.49, 0.345),
-                        (round(m.cutHero - m.cutPitch, 3), 1.22, 0.49, 0.34)]),
+                        (round(Eo[11] - m.cutPitch, 3), 1.10, 0.49, 0.36),
+                        (round(m.cutHero - m.cutPitch, 3), 1.12, 0.49, 0.355)]),
     # the hero: the window stops above the baked plates (they are rebuilt as a static graphic at the bottom)
     "hero": dict(keys=[(0.0, 1.0, 0.54, 0.47), (round(m.cutPick - m.cutHero, 3), 1.03, 0.54, 0.47)]),
     "pickup": dict(zoom=1.0, cx=0.50, cy=0.30),                       # the sign stays whole in the frame
@@ -50,7 +50,8 @@ SQ = {
     "ctrl": dict(keys=[(0.00, 1.55, 0.70, 0.22), (round(V[26] - m.cutCtrl - 0.35, 3), 1.55, 0.70, 0.22),
                        (round(V[26] - m.cutCtrl + 0.15, 3), 1.10, 0.57, 0.40),
                        (round(m.cutCEO - m.cutCtrl, 3), 1.14, 0.59, 0.40)]),
-    "ceo": dict(keys=[(t, z, cx, 0.40) for (t, z, cx, cy) in m._ceo_keys(m.cutEnd - m.cutCEO)]),
+    "ceo": dict(keys=[(t, round(1.14 + (z - 1.42) * 1.0, 3), cx, round(0.35 - 0.065 * t / (m.cutEnd - m.cutCEO), 3))
+                      for (t, z, cx, cy) in m._ceo_keys(m.cutEnd - m.cutCEO)]),   # the head stays whole as he leans in
 }
 _new = []
 for s in SEGMENTS:
@@ -93,7 +94,7 @@ for o in _by["ceo"]["overlays"]:
     if o["kind"] == "ceo_title":
         o.update(y=812, cx=490)
     if o["kind"] == "ceo_plate":
-        o.update(y1=800, y2=912, cx=520)
+        o.update(y1=846, y2=958, cx=520)
 
 # ---------------------------------------------------------------------------- captions
 CAPTIONS["margin_v"] = 84                                       # above the Facebook player controls
