@@ -8,6 +8,7 @@ OUT = '/home/user/AI-STUDIO/episode1'
 os.makedirs(S, exist_ok=True)
 TR = json.load(open('/tmp/m/tr.json'))
 def f(p): return glob.glob(f'{U}/{p}*')[0]
+MUS = f('d86875a4')
 def run(*a):
     r = subprocess.run(a, capture_output=True, text=True)
     if r.returncode: print(r.stderr[-1500:]); raise SystemExit(1)
@@ -96,7 +97,6 @@ def chunks(w, a, style):
 seg_defs = [
  ('anchor_open','059410f5',dict(whole=True)),
  ('rep_terminal','650acce0',dict(whole=True)),
- ('car_walk','aa3c93c1',dict(whole=True,subs=False)),
  ('mom_beeri','2a5df416',dict(whole=True)),
  ('rep_2h40','6099f837',dict()),
  ('mom_class','71744369',dict(tail=0.5)),
@@ -114,12 +114,16 @@ seg_defs = [
  ('anchor_close','32959590',dict(whole=True,freeze=0.65,sstyle='C')),
 ]
 # opening (3.5s) built earlier; reuse
-OPEN = f'{B}/scratchpad/seg/p0.mp4'
+OPEN = f'{S}/open.mp4'
+Image.open(f'{IMG}/2.webp').convert('RGB').resize((1080,1920), Image.LANCZOS).crop((60,1490,1020,1570)).save(f'{S}/satire.png')
+run('ffmpeg','-y','-loop','1','-framerate','30','-t','3.5','-i',f'{B}/scratchpad/logo.png','-loop','1','-framerate','30','-t','3.5','-i',f'{S}/satire.png','-i',MUS,'-filter_complex',
+ "[0:v]split[a][b];[a]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=30:5,eq=brightness=-0.15[bg];[b]scale=2160:-1,zoompan=z='1.0+0.06*on/105':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s=1080x826:fps=30[fg];[bg][fg]overlay=0:(H-h)/2:shortest=1[m];[m][1:v]overlay=60:1500:shortest=1,fade=t=in:st=0:d=0.15,fade=t=out:st=3.3:d=0.2,format=yuv420p[v];[2:a]atrim=0:3.5,afade=t=out:st=3.0:d=0.5,aresample=48000,aformat=channel_layouts=stereo[a]",
+ '-map','[v]','-map','[a]','-t','3.5','-r','30','-c:v','libx264','-crf','14','-c:a','aac','-b:a','192k',OPEN)
 SEGS.append(dict(label='opening',key='f846020c(music)',file=OPEN,dur=dur(OPEN),subs=[],src=(0,3.5,8.28)))
 for lab,key,kw in seg_defs:
     if key is None:
         o = f'{S}/teen_still.mp4'
-        run('ffmpeg','-y','-loop','1','-framerate','30','-t','2.4','-i',f'{IMG}/1.webp','-i',f('f846020c'),'-filter_complex',
+        run('ffmpeg','-y','-loop','1','-framerate','30','-t','2.4','-i',f'{IMG}/1.webp','-i',MUS,'-filter_complex',
           "[0:v]scale=2160:-1,zoompan=z='1.0+0.05*on/72':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s=1080x1920:fps=30,fade=t=in:st=0:d=0.1,format=yuv420p[v];[1:a]atrim=0:2.4,volume=0.35,afade=t=in:st=0:d=0.2,afade=t=out:st=1.8:d=0.6,aresample=48000,aformat=channel_layouts=stereo[a]",
           '-map','[v]','-map','[a]','-t','2.4','-c:v','libx264','-crf','14','-c:a','aac','-b:a','192k','-r','30',o)
         SEGS.append(dict(label=lab,key='1.webp(image)',file=o,dur=dur(o),subs=[],src=(0,2.4,2.4))); continue
@@ -127,7 +131,7 @@ for lab,key,kw in seg_defs:
 # end slide 4.5s
 sl = f'{S}/slide.mp4'
 Image.open(f'{IMG}/2.webp').convert('RGB').resize((1080,1920), Image.LANCZOS).save(f'{S}/slide.png')
-run('ffmpeg','-y','-loop','1','-framerate','30','-t','4.5','-i',f'{S}/slide.png','-i',f('f846020c'),'-filter_complex',
+run('ffmpeg','-y','-loop','1','-framerate','30','-t','4.5','-i',f'{S}/slide.png','-i',MUS,'-filter_complex',
  "[0:v]eq=brightness='0.035*sin(2*PI*t/2.2)':eval=frame,fade=t=in:st=0:d=0.25,fade=t=out:st=4.2:d=0.3,format=yuv420p[v];[1:a]atrim=0:4.5,afade=t=in:st=0:d=0.15,afade=t=out:st=3.7:d=0.8,aresample=48000,aformat=channel_layouts=stereo[a]",
  '-map','[v]','-map','[a]','-t','4.5','-c:v','libx264','-crf','14','-c:a','aac','-b:a','192k','-r','30',sl)
 SEGS.append(dict(label='end_slide',key='slide(image)+f846020c',file=sl,dur=dur(sl),subs=[],src=(0,4.5,4.5)))
@@ -137,8 +141,8 @@ def ts(t):
     h=int(t//3600); m=int(t%3600//60); s=t%60; return f'{h}:{m:02d}:{s:05.2f}'
 ass = ["[Script Info]","ScriptType: v4.00+","PlayResX: 1080","PlayResY: 1920","WrapStyle: 0","",
 "[V4+ Styles]","Format: Name,Fontname,Fontsize,PrimaryColour,SecondaryColour,OutlineColour,BackColour,Bold,Italic,Underline,StrikeOut,ScaleX,ScaleY,Spacing,Angle,BorderStyle,Outline,Shadow,Alignment,MarginL,MarginR,MarginV,Encoding",
-"Style: N,Liberation Sans,58,&H00FFFFFF,&H00FFFFFF,&H00201008,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,70,170,495,0",
-"Style: C,Liberation Sans,58,&H00FFFFFF,&H00FFFFFF,&H00201008,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,70,170,565,0","",
+"Style: N,Liberation Sans,70,&H00FFFFFF,&H00FFFFFF,&H00201008,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,70,170,495,0",
+"Style: C,Liberation Sans,70,&H00FFFFFF,&H00FFFFFF,&H00201008,&H80000000,-1,0,0,0,100,100,0,0,1,4,2,2,70,170,565,0","",
 "[Events]","Format: Layer,Start,End,Style,Name,MarginL,MarginR,MarginV,Effect,Text"]
 FIXTEXT = {'עם 6 .35':'', }
 t0 = 0.0; table = []
@@ -157,7 +161,7 @@ for s in SEGS: cmd += ['-i', s['file']]
 n = len(SEGS)
 fc = ''.join(f'[{i}:v]setsar=1[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}];' for i in range(n))
 fc += ''.join(f'[v{i}][a{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=1[cv][ca];[cv]subtitles={S}/subs.ass[v];[ca]loudnorm=I=-16:TP=-1.5:LRA=11[a]'
-cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','19','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V2_FULL.mp4']
+cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','23','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V2B.mp4']
 run(*cmd)
-print('total', dur(f'{OUT}/ESHKOL_NEWS_V2_FULL.mp4'))
+print('total', dur(f'{OUT}/ESHKOL_NEWS_V2B.mp4'))
 for s in SEGS: print(f"{s['t0']:7.2f} {s['dur']:5.2f} {s['label']}")
