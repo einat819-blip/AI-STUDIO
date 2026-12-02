@@ -26,7 +26,16 @@ def studio_layers(key, ybot):
     im = first_frame(key)
     im.crop((540,128,1052,338)).save(f'{S}/logo_{key}.png'); im.crop((0,ybot,1080,1920)).save(f'{S}/bot_{key}.png')
     return [(f'{S}/logo_{key}.png',540,128),(f'{S}/bot_{key}.png',0,ybot)]
+def fit_layers(key):
+    p=f(key); o=f'{S}/ff_{key}.png'
+    run('ffmpeg','-y','-i',p,'-vf','select=eq(n\\,0),scale=1080:-2:flags=lanczos','-frames:v','1',o)
+    im=Image.open(o).convert('RGB'); h=im.size[1]; y0=int(h*0.78); y_off=(1920-h)//2
+    im.crop((0,y0,1080,h)).save(f'{S}/fitbar_{key}.png'); return [(f'{S}/fitbar_{key}.png',0,y_off+y0)]
 LAY = {
+ 'a89a7d41': fit_layers('a89a7d41'),
+ 'b5fc483d': [(f'{S}/tagbar.png',0,1530)],
+ '12badfdf': [(f'{S}/bar.png',0,1626)],
+ 'ff7546e2': [(f'{S}/bar.png',0,1626)],
  '059410f5': studio_layers('059410f5',1440),
  'e6623fda': studio_layers('e6623fda',1440),
  '32959590': studio_layers('32959590',1392),
@@ -52,7 +61,7 @@ def card():
 card()
 # ---------- segments
 SEGS = []  # (label, file, start, end, extra_hold, layers, subs-key, subs-style)
-def seg(label, key, whole=False, head=0.12, tail=0.30, freeze=0.0, layers=None, subs=True, sstyle='N', over=None, a_vol=1.0, tbounds=None):
+def seg(label, key, fit=False, whole=False, head=0.12, tail=0.30, freeze=0.0, layers=None, subs=True, sstyle='N', over=None, a_vol=1.0, tbounds=None):
     p = f(key); d = dur(p); w = [x for x in words(key)] if subs else []
     if whole or not w: a, b = 0.0, d
     else:
@@ -61,6 +70,8 @@ def seg(label, key, whole=False, head=0.12, tail=0.30, freeze=0.0, layers=None, 
     out = f'{S}/{label}.mp4'
     ly = (LAY.get(key,[]) if layers is None else layers)
     ins = ['-ss',f'{a:.3f}','-to',f'{b:.3f}','-i',p]; fc = '[0:v]scale=1080:1920:flags=lanczos,fps=30,setsar=1[v0]'; last='v0'
+    if fit:
+        fc = '[0:v]fps=30,setsar=1,split[fa][fb];[fa]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:6,eq=brightness=-0.2[fbg];[fb]scale=1080:-2:flags=lanczos[ffg];[fbg][ffg]overlay=0:(H-h)/2[v0]'
     for i,(png,x,y) in enumerate(ly):
         ins += ['-i',png]; fc += f';[{last}][{i+1}:v]overlay={x}:{y}[o{i}]'; last=f'o{i}'
     n = len(ly)
@@ -97,6 +108,7 @@ def chunks(w, a, style):
 seg_defs = [
  ('anchor_open','059410f5',dict(whole=True)),
  ('rep_terminal','650acce0',dict(whole=True)),
+ ('rep_narration_mom','a89a7d41',dict(whole=True,fit=True)),
  ('mom_beeri','2a5df416',dict(whole=True)),
  ('rep_2h40','6099f837',dict()),
  ('mom_class','71744369',dict(tail=0.5)),
@@ -107,8 +119,12 @@ seg_defs = [
  ('sol_nospace','7c37f9fb',dict(tail=0.45)),
  ('rep_ashkelon','a787927d',dict(whole=True,over=(f'{S}/card.png',80,100,5.2,11.4))),
  ('anchor_ashkelon','e6623fda',dict(whole=True)),
+ ('rep_dinner_charger','40ca3861',dict(whole=True)),
  ('teen_still',None,None),
+ ('rep_asks_boy','12badfdf',dict(whole=True)),
  ('boy_dad','2f92851a',dict(tail=0.4)),
+ ('boy_china','b5fc483d',dict(whole=True)),
+ ('rep_asks_girl','ff7546e2',dict(whole=True)),
  ('girl_cart','745ca067',dict(whole=True,freeze=0.4)),
  ('rep_summary','c1796e1c',dict(whole=True)),
  ('anchor_close','32959590',dict(whole=True,freeze=0.65,sstyle='C')),
@@ -161,7 +177,7 @@ for s in SEGS: cmd += ['-i', s['file']]
 n = len(SEGS)
 fc = ''.join(f'[{i}:v]setsar=1[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}];' for i in range(n))
 fc += ''.join(f'[v{i}][a{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=1[cv][ca];[cv]subtitles={S}/subs.ass[v];[ca]loudnorm=I=-16:TP=-1.5:LRA=11[a]'
-cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','23','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V2B.mp4']
+cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','23','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V3_PARTIAL.mp4']
 run(*cmd)
-print('total', dur(f'{OUT}/ESHKOL_NEWS_V2B.mp4'))
+print('total', dur(f'{OUT}/ESHKOL_NEWS_V3_PARTIAL.mp4'))
 for s in SEGS: print(f"{s['t0']:7.2f} {s['dur']:5.2f} {s['label']}")
