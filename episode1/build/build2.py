@@ -144,7 +144,11 @@ def nseg(label, vkey, akey, mode, fit=False):
     base=f'{S}/{label}_base.mp4'
     if fit: vf=f'movie={S}/panel.png,loop=loop=-1:size=1,fps=30[pn];[in]fps=30,setsar=1,scale=1080:-2:flags=lanczos[ffg];[pn][ffg]overlay=0:(H-h)/2:shortest=1[out]'
     else: vf='scale=1080:1920:flags=lanczos,fps=30,setsar=1'
-    run('ffmpeg','-y','-i',vp,'-an','-vf',vf+',format=yuv420p','-c:v','libx264','-crf','14',base)
+    if fit:
+        fcx = vf.replace('[in]','[0:v]').replace('[out]',',format=yuv420p[o]')
+        run('ffmpeg','-y','-i',vp,'-an','-filter_complex',fcx,'-map','[o]','-c:v','libx264','-crf','14',base)
+    else:
+        run('ffmpeg','-y','-i',vp,'-an','-vf',vf+',format=yuv420p','-c:v','libx264','-crf','14',base)
     bd=dur(base); out=f'{S}/{label}.mp4'; vid=f'{S}/{label}_v.mp4'
     if mode=='soldier':
         parts=[]
