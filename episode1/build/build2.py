@@ -15,6 +15,17 @@ def run(*a):
 def dur(p): return float(subprocess.run(['ffprobe','-v','error','-show_entries','format=duration','-of','csv=p=0',p],capture_output=True,text=True).stdout)
 def words(key):
     return [(w[0], w[1], w[2].strip()) for s in TR[[k for k in TR if k.startswith(key)][0]] for w in s['words']]
+def make_panel():
+    im = Image.new('RGB',(1080,1920))
+    px = im.load()
+    for y in range(1920):
+        t=y/1919; c=(int(6+10*t),int(18+20*(1-abs(2*t-1))),int(52+30*(1-t)))
+        for x in range(1080): px[x,y]=c
+    lg = Image.open(f'{IMG}/2.webp').convert('RGB').crop((100,250,840,560))   # logo block from the supplied slide
+    lg = lg.resize((int(740*0.62),int(310*0.62)), Image.LANCZOS)
+    im.paste(lg,((1080-lg.width)//2,(253-lg.height)//2+6))
+    im.save(f'{S}/panel.png')
+make_panel()
 # ---------- static layers (cut from still images / the clip's own first frame; never regenerated)
 still = Image.open(f'{IMG}/1.webp').convert('RGB').resize((1080,1920), Image.LANCZOS)
 still.crop((0,1530,1080,1790)).save(f'{S}/tagbar.png'); still.crop((0,1626,1080,1790)).save(f'{S}/bar.png')
@@ -31,6 +42,18 @@ def fit_layers(key):
     run('ffmpeg','-y','-i',p,'-vf','select=eq(n\\,0),scale=1080:-2:flags=lanczos','-frames:v','1',o)
     im=Image.open(o).convert('RGB'); h=im.size[1]; y0=int(h*0.78); y_off=(1920-h)//2
     im.crop((0,y0,1080,h)).save(f'{S}/fitbar_{key}.png'); return [(f'{S}/fitbar_{key}.png',0,y_off+y0)]
+def summary_bar():
+    im = Image.open(f'{S}/bar.png').convert('RGB'); W,H = im.size
+    col = [im.getpixel((226,y)) for y in range(H)]
+    out = im.copy(); px = out.load()
+    for y in range(H):
+        for x in range(236,W-6): px[x,y]=col[y]
+    d = ImageDraw.Draw(out)
+    ft = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', 66)
+    t = 'תחבורה ציבורית באחריות הציבור'; w = d.textlength(t, font=ft)
+    d.text((W-36-w, (H-66)//2-8), t, font=ft, fill=(255,255,255))
+    out.save(f'{S}/bar_summary.png')
+summary_bar()
 LAY = {
  'a89a7d41': fit_layers('a89a7d41'),
  'b5fc483d': [(f'{S}/tagbar.png',0,1530)],
@@ -41,24 +64,25 @@ LAY = {
  '32959590': studio_layers('32959590',1392),
  '2f92851a': [(f'{S}/tagbar.png',0,1530)],
  '745ca067': [(f'{S}/bar.png',0,1626)],
- 'c1796e1c': [(f'{S}/bar.png',0,1626)],
+ 'c1796e1c': [(f'{S}/bar_summary.png',0,1626)],
 }
 # ---------- Ashkelon data card (Hebrew text laid out in the editor; data only from the recorded dialogue)
 def card():
     FB = '/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf'
-    rows = [('האוטובוס שהוחמץ: 13:00',(235,240,255,255),48),('האוטובוס הבא: 18:35',(235,240,255,255),48),('זמן המתנה: 5 שעות ו-35 דקות',(255,210,60,255),50)]
-    heights = [84, 84+66, 84+66+66, 84+66+66+84]
-    for k,H in enumerate(heights):
-        im = Image.new('RGBA',(920,H+14),(0,0,0,0)); d = ImageDraw.Draw(im)
-        d.rounded_rectangle((0,0,919,H+10),radius=16,fill=(9,24,64,240),outline=(120,170,255,255),width=3)
-        d.rounded_rectangle((0,0,919,80),radius=16,fill=(200,22,36,255)); d.rectangle((0,46,919,80),fill=(200,22,36,255))
-        def rt(txt, y, size, fill, x=880):
+    rows = [('האוטובוס שהוחמץ: 13:00',(235,240,255,255),64,92),('האוטובוס הבא: 18:35',(235,240,255,255),64,92),('5 שעות ו-35 דקות המתנה',(255,214,64,255),84,130)]
+    W=1000; HH=100
+    for k in range(4):
+        H = HH+sum(r[3] for r in rows[:k])+ (14 if k else 0)
+        im = Image.new('RGBA',(W,H+10),(0,0,0,0)); d = ImageDraw.Draw(im)
+        d.rounded_rectangle((0,0,W-1,H+8),radius=20,fill=(9,24,64,242),outline=(140,185,255,255),width=4)
+        d.rounded_rectangle((0,0,W-1,HH-6),radius=20,fill=(200,22,36,255)); d.rectangle((0,50,W-1,HH-6),fill=(200,22,36,255))
+        def rt(txt, y, size, fill, x=W-44):
             ft = ImageFont.truetype(FB, size); w = d.textlength(txt, font=ft); d.text((x-w, y), txt, font=ft, fill=fill)
-        rt('קו 36 · מאשקלון', 12, 52, (255,255,255,255))
-        y = 96
-        for i,(t,c,sz) in enumerate(rows[:k]):
-            if i==2: d.line((40,y-6,880,y-6), fill=(120,170,255,255), width=2); y += 6
-            rt(t, y, sz, c); y += 66
+        rt('קו 36 · מאשקלון', 14, 66, (255,255,255,255))
+        y = HH+8
+        for i,(t,c,sz,rh) in enumerate(rows[:k]):
+            if i==2: d.line((44,y-4,W-44,y-4), fill=(140,185,255,255), width=3); y += 8
+            rt(t, y+(rh-sz)//2-6, sz, c); y += rh
         im.save(f'{S}/card{k+1}.png')
 card()
 # ---------- segments
@@ -73,7 +97,7 @@ def seg(label, key, fit=False, whole=False, head=0.12, tail=0.30, freeze=0.0, la
     ly = (LAY.get(key,[]) if layers is None else layers)
     ins = ['-ss',f'{a:.3f}','-to',f'{b:.3f}','-i',p]; fc = '[0:v]scale=1080:1920:flags=lanczos,fps=30,setsar=1[v0]'; last='v0'
     if fit:
-        fc = '[0:v]fps=30,setsar=1,split[fa][fb];[fa]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:6,eq=brightness=-0.2[fbg];[fb]scale=1080:-2:flags=lanczos[ffg];[fbg][ffg]overlay=0:(H-h)/2[v0]'
+        fc = f'movie={S}/panel.png,loop=loop=-1:size=1,fps=30[pn];[0:v]fps=30,setsar=1,scale=1080:-2:flags=lanczos[ffg];[pn][ffg]overlay=0:(H-h)/2:shortest=1[v0]'
     for i,(png,x,y) in enumerate(ly):
         ins += ['-i',png]; fc += f';[{last}][{i+1}:v]overlay={x}:{y}[o{i}]'; last=f'o{i}'
     n = len(ly)
@@ -113,16 +137,27 @@ def _t(tok):
         if x[2].strip(' .,')==tok: return x[0]
 t_kav=_t('קו'); t_13=_t('13'); t_635=[x[0] for x in _w if '35' in x[2]][-1]
 _end=dur(f('a787927d'))
-CARD=[(f'{S}/card1.png',80,1480,t_kav,_end),(f'{S}/card2.png',80,1480,t_13,_end),(f'{S}/card3.png',80,1480,t_635,_end),(f'{S}/card4.png',80,1480,t_635+1.0,_end)]
+CARD=[(f'{S}/card1.png',40,1430,t_kav,_end),(f'{S}/card2.png',40,1430,t_13,_end),(f'{S}/card3.png',40,1430,t_635,_end),(f'{S}/card4.png',40,1430,t_635+1.0,_end)]
 print('card times',t_kav,t_13,t_635)
 def nseg(label, vkey, akey, mode, fit=False):
     ap=f(akey); ad=dur(ap); T=round(ad+0.45,2); vp=f(vkey)
     base=f'{S}/{label}_base.mp4'
-    if fit: vf='fps=30,setsar=1,split[fa][fb];[fa]scale=1080:1920:force_original_aspect_ratio=increase,crop=1080:1920,boxblur=40:6,eq=brightness=-0.2[fbg];[fb]scale=1080:-2:flags=lanczos[ffg];[fbg][ffg]overlay=0:(H-h)/2'
+    if fit: vf=f'movie={S}/panel.png,loop=loop=-1:size=1,fps=30[pn];[in]fps=30,setsar=1,scale=1080:-2:flags=lanczos[ffg];[pn][ffg]overlay=0:(H-h)/2:shortest=1[out]'
     else: vf='scale=1080:1920:flags=lanczos,fps=30,setsar=1'
     run('ffmpeg','-y','-i',vp,'-an','-vf',vf+',format=yuv420p','-c:v','libx264','-crf','14',base)
     bd=dur(base); out=f'{S}/{label}.mp4'; vid=f'{S}/{label}_v.mp4'
-    if mode=='boomerang':
+    if mode=='soldier':
+        parts=[]
+        def piece(name, ss, to, vfx, rev=False):
+            o=f'{S}/{label}_{name}.mp4'
+            f_ = vfx + (',reverse' if rev else '')
+            run('ffmpeg','-y','-ss',str(ss),'-to',str(to),'-i',base,'-an','-vf',f_+',fps=30,format=yuv420p','-c:v','libx264','-crf','14',o); parts.append(o)
+        # A wide, B medium reframe (digital punch-in, no stretch), C wide reversed with slow push
+        piece('a',0,4.4,'null')
+        piece('b',2.0,6.0,"crop=480:853:224:330,scale=1080:1920:flags=lanczos")
+        piece('c',1.5,6.0,"zoompan=z='1.0+0.0002*on':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s=1080x1920:fps=30",True)
+        run('ffmpeg','-y',*sum([['-i',p] for p in parts],[]),'-filter_complex','[0:v][1:v][2:v]concat=n=3:v=1:a=0,trim=duration=%s,setpts=PTS-STARTPTS'%T,'-an','-c:v','libx264','-crf','14',vid)
+    elif mode=='boomerang':
         run('ffmpeg','-y','-stream_loop','3','-i',base,'-an','-vf','split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0','-t',str(T),'-c:v','libx264','-crf','14',vid) if False else None
         run('ffmpeg','-y','-i',base,'-filter_complex',f'[0:v]split[a][b];[b]reverse[r];[a][r]concat=n=2:v=1:a=0,loop=loop=2:size=1000,trim=duration={T},setpts=PTS-STARTPTS,format=yuv420p','-an','-c:v','libx264','-crf','14',vid)
     else:
@@ -150,7 +185,7 @@ seg_defs = [
  ('mom_beeri','2a5df416',dict(whole=True)),
  ('rep_2h40','6099f837',dict()),
  ('mom_class','71744369',dict(tail=0.5)),
- ('NARR',('narr_soldier','7435e4be','87e1a84c','boomerang',False),None),
+ ('NARR',('narr_soldier','7435e4be','87e1a84c','soldier',False),None),
  ('sol_base','b3a7c5d4',dict()),
  ('rep_tzelim','4025f773',dict()),
  ('bus_arrives','347e33d7',dict(whole=True,subs=False)),
@@ -195,6 +230,11 @@ run('ffmpeg','-y','-loop','1','-framerate','30','-t','4.5','-i',f'{S}/slide.png'
 SEGS.append(dict(label='end_slide',key='slide(image)+f846020c',file=sl,dur=dur(sl),subs=[],src=(0,4.5,4.5)))
 # ---------- ASS
 FIXT = lambda t: t.replace('אשכול.','באשכול.') if t=='אשכול.' else t
+import unicodedata
+def clean(t):
+    t = unicodedata.normalize('NFC', t)
+    t = ''.join(ch for ch in t if not (0x0591<=ord(ch)<=0x05BD or ord(ch)==0x05BF or ord(ch) in (0x05C1,0x05C2,0x05C4,0x05C5,0x05C7)))
+    return '\u200f'+t.strip()
 def ts(t):
     h=int(t//3600); m=int(t%3600//60); s=t%60; return f'{h}:{m:02d}:{s:05.2f}'
 ass = ["[Script Info]","ScriptType: v4.00+","PlayResX: 1080","PlayResY: 1920","WrapStyle: 0","",
@@ -209,7 +249,7 @@ for s in SEGS:
         txt = txt.replace('אימא','אמא').replace('6 .35','6:35').replace('13 בצהריים','13:00 בצהריים').replace('40 דקות','40 דקות')
         if txt.strip()=='אשכול.': pass
         txt = txt.replace('בתחבורה הציבורית אשכול','בתחבורה הציבורית באשכול')
-        ass.append(f'Dialogue: 0,{ts(t0+a)},{ts(min(t0+b,t0+s["dur"]))},{st},,0,0,0,,{txt}')
+        ass.append(f'Dialogue: 0,{ts(t0+a)},{ts(min(t0+b,t0+s["dur"]))},{st},,0,0,0,,{clean(txt)}')
     s['t0'] = t0; t0 += s['dur']
 open(f'{S}/subs.ass','w').write('\n'.join(ass))
 json.dump([{k:v for k,v in s.items() if k!='subs'} for s in SEGS], open(f'{S}/timeline.json','w'), ensure_ascii=False, indent=1)
@@ -219,7 +259,7 @@ for s in SEGS: cmd += ['-i', s['file']]
 n = len(SEGS)
 fc = ''.join(f'[{i}:v]setsar=1[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}];' for i in range(n))
 fc += ''.join(f'[v{i}][a{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=1[cv][ca];[cv]subtitles={S}/subs.ass[v];[ca]loudnorm=I=-16:TP=-1.5:LRA=11[a]'
-cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','23','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V4_PARTIAL.mp4']
+cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','23','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V5_PARTIAL.mp4']
 run(*cmd)
-print('total', dur(f'{OUT}/ESHKOL_NEWS_V4_PARTIAL.mp4'))
+print('total', dur(f'{OUT}/ESHKOL_NEWS_V5_PARTIAL.mp4'))
 for s in SEGS: print(f"{s['t0']:7.2f} {s['dur']:5.2f} {s['label']}")
