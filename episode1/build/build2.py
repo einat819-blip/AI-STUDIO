@@ -151,7 +151,7 @@ def nseg(label, vkey, akey, mode, fit=False):
         def piece(name, ss, to, vfx, rev=False):
             o=f'{S}/{label}_{name}.mp4'
             f_ = vfx + (',reverse' if rev else '')
-            run('ffmpeg','-y','-ss',str(ss),'-to',str(to),'-i',base,'-an','-vf',f_+',fps=30,format=yuv420p','-c:v','libx264','-crf','14',o); parts.append(o)
+            run('ffmpeg','-y','-ss',str(ss),'-to',str(to),'-i',base,'-an','-vf',f_+',setsar=1,fps=30,format=yuv420p','-c:v','libx264','-crf','14',o); parts.append(o)
         # A wide, B medium reframe (digital punch-in, no stretch), C wide reversed with slow push
         piece('a',0,4.4,'null')
         piece('b',2.0,6.0,"crop=480:853:224:330,scale=1080:1920:flags=lanczos")
