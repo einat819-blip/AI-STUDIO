@@ -49,9 +49,12 @@ def summary_bar():
     for y in range(H):
         for x in range(236,W-6): px[x,y]=col[y]
     d = ImageDraw.Draw(out)
-    ft = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', 66)
-    t = 'תחבורה ציבורית באחריות הציבור'; w = d.textlength(t, font=ft)
-    d.text((W-36-w, (H-66)//2-8), t, font=ft, fill=(255,255,255))
+    t = 'תחבורה ציבורית באחריות הציבור'; sz = 66
+    while True:
+        ft = ImageFont.truetype('/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf', sz); w = d.textlength(t, font=ft)
+        if w <= 780: break
+        sz -= 2
+    d.text((W-40-w, (H-sz)//2-8), t, font=ft, fill=(255,255,255))
     out.save(f'{S}/bar_summary.png')
 summary_bar()
 LAY = {
@@ -158,7 +161,7 @@ def nseg(label, vkey, akey, mode, fit=False):
             run('ffmpeg','-y','-ss',str(ss),'-to',str(to),'-i',base,'-an','-vf',f_+',setsar=1,fps=30,format=yuv420p','-c:v','libx264','-crf','14',o); parts.append(o)
         # A wide, B medium reframe (digital punch-in, no stretch), C wide reversed with slow push
         piece('a',0,4.4,'null')
-        piece('b',2.0,6.0,"crop=480:853:224:330,scale=1080:1920:flags=lanczos")
+        piece('b',2.0,6.0,"crop=700:1244:380:520,scale=1080:1920:flags=lanczos")
         piece('c',1.5,6.0,"zoompan=z='1.0+0.0002*on':x='(iw-iw/zoom)/2':y='(ih-ih/zoom)/2':d=1:s=1080x1920:fps=30",True)
         run('ffmpeg','-y',*sum([['-i',p] for p in parts],[]),'-filter_complex','[0:v][1:v][2:v]concat=n=3:v=1:a=0,trim=duration=%s,setpts=PTS-STARTPTS'%T,'-an','-c:v','libx264','-crf','14',vid)
     elif mode=='boomerang':
@@ -263,7 +266,7 @@ for s in SEGS: cmd += ['-i', s['file']]
 n = len(SEGS)
 fc = ''.join(f'[{i}:v]setsar=1[v{i}];[{i}:a]aresample=48000,aformat=channel_layouts=stereo[a{i}];' for i in range(n))
 fc += ''.join(f'[v{i}][a{i}]' for i in range(n)) + f'concat=n={n}:v=1:a=1[cv][ca];[cv]subtitles={S}/subs.ass[v];[ca]loudnorm=I=-16:TP=-1.5:LRA=11[a]'
-cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','23','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V5_PARTIAL.mp4']
+cmd += ['-filter_complex',fc,'-map','[v]','-map','[a]','-c:v','libx264','-crf','23','-preset','slow','-pix_fmt','yuv420p','-r','30','-c:a','aac','-b:a','192k','-movflags','+faststart',f'{OUT}/ESHKOL_NEWS_V6_PARTIAL.mp4']
 run(*cmd)
-print('total', dur(f'{OUT}/ESHKOL_NEWS_V5_PARTIAL.mp4'))
+print('total', dur(f'{OUT}/ESHKOL_NEWS_V6_PARTIAL.mp4'))
 for s in SEGS: print(f"{s['t0']:7.2f} {s['dur']:5.2f} {s['label']}")
