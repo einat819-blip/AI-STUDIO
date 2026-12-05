@@ -50,3 +50,8 @@
 | 5 | `מלא לא עולה.mp4`, `חייל לא עולה(1).mp4`, `ומתי האוטובוס הבא(1).mp4`, `מודיע חמפקד.mp4`, `מעדכן את המפקד.mp4`, `חייל מיואש ללא מילים(1).mp4` |
 | 6 | הנפשת האישה עם שקיות הקניות בתחנה באשקלון, `קריין אשקלון.mp4` |
 | 7 | קטע שאלת ההמשך של הכתבת לנער ("מה קורה כשאבא לא יכול") |
+## V7 changes (vs V6)
+- Duplicate logo removed (rep_narration_mom: panel without logo; the clip's own logo remains).
+- Lower-thirds unified in one design: "כשההורים הופכים לנהגי מוניות", "החזרה מאשקלון", "תחבורה ציבורית באחריות הציבור".
+- Closing scene: bullets (רכב פרטי / סבלנות / הורים עם שעות עבודה גמישות), "עד כאן חדשות אשכול" and the red "ניפגש במהדורה הבאה, אם נצליח להגיע" appear only when spoken (no early spoiler).
+- No dialogue shortened; other clips untouched. Still-missing source files unchanged (see table above).
